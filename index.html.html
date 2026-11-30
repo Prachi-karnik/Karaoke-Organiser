@@ -1,0 +1,2123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Karaoke Show Organizer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-active {
+      background-color: #4f46e5;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(79, 70, 229, 0.3);
+    }
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="mic-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Karaoke Show Organizer</h1>
+          <p class="text-xs text-slate-500">Multi-show lists, member contacts &amp; live sync</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-open-sync" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="sync-label">Local Only</span>
+        </button>
+        <button id="btn-copy-summary" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span>Copy for WhatsApp</span>
+        </button>
+        <button id="btn-open-add" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add Song</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Show Switcher Bar -->
+    <div class="bg-slate-50 border-t border-slate-200">
+      <div class="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">Active Show:</span>
+          <select id="show-selector"
+            class="px-3 py-1.5 text-xs sm:text-sm font-semibold bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-xs truncate">
+          </select>
+          <span id="active-show-date-badge" class="hidden sm:inline-block text-xs text-slate-500"></span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-new-show" type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+            <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+            <span>New Show</span>
+          </button>
+          <button id="btn-edit-show" type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">
+            Rename
+          </button>
+          <button id="btn-delete-show" type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 transition">
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Summary Stats Strip -->
+  <section class="max-w-5xl w-full mx-auto px-4 pt-4">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500">Total Show Songs</p>
+          <p id="stat-total-songs" class="text-2xl font-bold text-indigo-600 mt-0.5">0</p>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <i data-lucide="music" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500">Active Singers</p>
+          <p id="stat-total-singers" class="text-2xl font-bold text-slate-900 mt-0.5">0</p>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <i data-lucide="users" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500">Partner Needed</p>
+          <p id="stat-partner-needed" class="text-2xl font-bold text-amber-600 mt-0.5">0</p>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500">Cancelled / Replaced</p>
+          <p id="stat-total-cancelled" class="text-2xl font-bold text-rose-600 mt-0.5">0</p>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Navigation Tabs & Search -->
+  <section class="max-w-5xl w-full mx-auto px-4 pt-4">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="inline-flex p-1 bg-slate-200/70 rounded-xl w-full md:w-auto overflow-x-auto">
+        <button id="tab-singers" type="button"
+          class="flex-1 md:flex-initial px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap tab-active">
+          By Singer
+        </button>
+        <button id="tab-lineup" type="button"
+          class="flex-1 md:flex-initial px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+          Show Lineup
+        </button>
+        <button id="tab-members" type="button"
+          class="flex-1 md:flex-initial px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1 whitespace-nowrap">
+          <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+          <span>Members</span>
+        </button>
+        <button id="tab-whatsapp" type="button"
+          class="flex-1 md:flex-initial px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1 whitespace-nowrap">
+          <i data-lucide="message-square-plus" class="w-3.5 h-3.5"></i>
+          <span>WhatsApp Import</span>
+        </button>
+      </div>
+
+      <div id="search-bar-wrap" class="flex items-center gap-2 w-full md:w-auto">
+        <div class="relative flex-1 md:w-56">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="search-input" type="text" placeholder="Search singer, song or phone..."
+            class="w-full pl-9 pr-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <label id="toggle-cancelled-wrap" class="inline-flex items-center gap-1.5 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 cursor-pointer select-none whitespace-nowrap">
+          <input id="toggle-cancelled" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500" />
+          <span>Show cancelled</span>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content Area -->
+  <main class="max-w-5xl w-full mx-auto px-4 py-4 flex-1">
+    <!-- View 1: By Singer -->
+    <div id="view-singers" class="space-y-4"></div>
+
+    <!-- View 2: Show Lineup -->
+    <div id="view-lineup" class="hidden space-y-3"></div>
+
+    <!-- View 3: Members Directory -->
+    <div id="view-members" class="hidden space-y-3"></div>
+
+    <!-- View 4: WhatsApp Import -->
+    <div id="view-whatsapp" class="hidden">
+      <div class="mb-3 bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900">
+        <span>Importing into show: <strong id="wa-target-show-name"></strong> (other shows will not be changed)</span>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Paste WhatsApp Group Messages</h2>
+              <p class="text-xs text-slate-500">Automatically strips emojis, flowers, and WhatsApp *bold* marks</p>
+            </div>
+            <button id="btn-load-sample-wa" type="button"
+              class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1.5 rounded-lg transition whitespace-nowrap">
+              Load Sample Chat
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
+            <button id="wa-mode-auto" type="button"
+              class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition">
+              Auto-Detect (Master List / Commands)
+            </button>
+            <button id="wa-mode-bulk" type="button"
+              class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+              Bulk Plain Lines (1 Singer)
+            </button>
+          </div>
+
+          <div id="wa-bulk-singer-wrap" class="hidden">
+            <label for="wa-bulk-singer" class="block text-xs font-semibold text-slate-700 mb-1">Singer Name for All Pasted Lines</label>
+            <input id="wa-bulk-singer" type="text" list="singer-suggestions" placeholder="e.g., Pravin D"
+              class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <textarea id="wa-textarea" rows="10"
+            placeholder="Paste your WhatsApp master list or messages here...&#10;&#10;Supports:&#10;- Master lists (e.g. Abhik Sen ji + numbered songs)&#10;- Open duets ('Female singer required')&#10;- Song - Singer 1 &amp; Singer 2&#10;- Cancel Song / Replace Old Song with New Song"
+            class="w-full p-3 text-xs sm:text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+
+          <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+            <input id="wa-strip-emojis" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+            <span>Remove emojis, flowers, and decorative symbols automatically</span>
+          </label>
+
+          <div class="flex items-center gap-2">
+            <button id="btn-parse-wa" type="button"
+              class="flex-1 py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+              Preview Changes
+            </button>
+            <button id="btn-clear-wa" type="button"
+              class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium transition">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between space-y-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Parsed Preview</h2>
+            <p class="text-xs text-slate-500">Review cleaned singers, songs, duets, and replacements before applying</p>
+            <div id="wa-preview-list" class="mt-3 space-y-2 max-h-96 overflow-y-auto pr-1">
+              <div class="text-xs text-slate-400 py-12 text-center border border-dashed border-slate-200 rounded-xl">
+                Paste chat messages and click <strong>Preview Changes</strong>.
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-apply-wa" type="button" disabled
+            class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold transition">
+            Apply to Active Show
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer Utility Bar -->
+  <footer class="max-w-5xl w-full mx-auto px-4 py-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+    <span>Each show keeps its own separate song list. Duets count as <strong>1 song</strong> in the show total.</span>
+    <div class="flex items-center gap-3">
+      <button id="btn-reset-demo" type="button" class="hover:text-indigo-600 font-medium transition">Reset Demo Data</button>
+      <button id="btn-clear-all" type="button" class="hover:text-rose-600 font-medium transition">Clear Current Show</button>
+    </div>
+  </footer>
+
+  <!-- Modal: Add / Edit / Replace / Assign Partner -->
+  <div id="song-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-title" class="text-base font-bold text-slate-900">Add Song</h3>
+        <button id="btn-close-modal" type="button" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="modal-replace-banner" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800">
+        Replacing cancelled song: <strong id="modal-replacing-name"></strong>
+      </div>
+
+      <form id="song-form" class="space-y-3">
+        <div>
+          <label for="input-song-title" class="block text-xs font-semibold text-slate-700 mb-1">Song Title</label>
+          <input id="input-song-title" type="text" required placeholder="e.g., Kal Ho Naa Ho"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="input-singer-1" class="block text-xs font-semibold text-slate-700 mb-1">Primary Singer</label>
+            <input id="input-singer-1" type="text" required list="singer-suggestions" placeholder="e.g., Abhik Sen ji"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="input-singer-2" class="block text-xs font-semibold text-slate-700 mb-1">Duet Partner (Optional)</label>
+            <input id="input-singer-2" type="text" list="singer-suggestions" placeholder="Leave blank for solo"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        <datalist id="singer-suggestions"></datalist>
+
+        <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+          <input id="input-partner-needed" type="checkbox" class="rounded text-amber-600 focus:ring-amber-500" />
+          <span>Open duet: Partner needed (e.g., Female/Male singer required)</span>
+        </label>
+
+        <div>
+          <label for="input-notes" class="block text-xs font-semibold text-slate-700 mb-1">Notes (Optional)</label>
+          <input id="input-notes" type="text" placeholder="e.g., Female singer required, Scale +1"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="btn-cancel-modal" type="button"
+            class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
+            Cancel
+          </button>
+          <button id="btn-submit-modal" type="submit"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+            Save Song
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Create / Rename Show -->
+  <div id="show-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="show-modal-title" class="text-base font-bold text-slate-900">Create New Show</h3>
+        <button id="btn-close-show-modal" type="button" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="show-form" class="space-y-3">
+        <div>
+          <label for="input-show-name" class="block text-xs font-semibold text-slate-700 mb-1">Show Name / Theme</label>
+          <input id="input-show-name" type="text" required placeholder="e.g., 28 Nov - Kishore Kumar Night"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="input-show-date" class="block text-xs font-semibold text-slate-700 mb-1">Date / Venue (Optional)</label>
+          <input id="input-show-date" type="text" placeholder="e.g., 28 Nov 2026 · GGMUSICA, Thane"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btn-cancel-show-modal" type="button"
+            class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save Show</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Member Contact -->
+  <div id="member-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="member-modal-title" class="text-base font-bold text-slate-900">Member Contact</h3>
+        <button id="btn-close-member-modal" type="button" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="member-form" class="space-y-3">
+        <div>
+          <label for="input-member-name" class="block text-xs font-semibold text-slate-700 mb-1">Member / Singer Name</label>
+          <input id="input-member-name" type="text" required placeholder="e.g., Abhik Sen ji"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="input-member-phone" class="block text-xs font-semibold text-slate-700 mb-1">Contact / WhatsApp Number</label>
+          <input id="input-member-phone" type="tel" placeholder="e.g., +91 98200 12345"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btn-cancel-member-modal" type="button"
+            class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save Contact</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Bulk Paste Member Contacts -->
+  <div id="bulk-member-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Bulk Paste Member Contacts</h3>
+          <p class="text-xs text-slate-500">Paste one member per line (Name, Phone or Name - Phone)</p>
+        </div>
+        <button id="btn-close-bulk-member" type="button" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="bulk-member-form" class="space-y-3">
+        <textarea id="input-bulk-members" rows="7" required
+          placeholder="Abhik Sen ji, +91 98201 11223&#10;Asha Ji - 9820233445&#10;Harish sir, 98204 55667"
+          class="w-full p-3 text-xs sm:text-sm font-mono bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        <p id="bulk-member-count" class="text-xs text-slate-500">Supports comma, dash, or tab-separated lines (copied from Excel or WhatsApp).</p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btn-cancel-bulk-member" type="button"
+            class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save All Contacts</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Live Multi-Organizer Cloud Sync (Firebase Firestore) -->
+  <div id="sync-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Live Multi-Organizer Sync</h3>
+          <p class="text-xs text-slate-500">Syncs shows, songs, and member contacts across 2–3 organizers</p>
+        </div>
+        <button id="btn-close-sync" type="button" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="sync-status-banner" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+        Currently running in <strong>Local Only</strong> mode. Connect a free Firebase Firestore project below to sync live across phones.
+      </div>
+
+      <form id="sync-form" class="space-y-3">
+        <div>
+          <label for="input-firebase-config" class="block text-xs font-semibold text-slate-700 mb-1">Firebase Config (JSON or JS snippet from Firebase Console)</label>
+          <textarea id="input-firebase-config" rows="5"
+            placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..."}'
+            class="w-full p-2.5 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button id="btn-disconnect-sync" type="button"
+            class="hidden px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition">
+            Disconnect Sync
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="btn-push-local" type="button"
+              class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 transition">
+              Push All Shows &amp; Contacts to Cloud
+            </button>
+            <button type="submit"
+              class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+              Save &amp; Connect
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h3 class="text-base font-bold text-slate-900" id="confirm-title">Confirm Action</h3>
+      <p class="text-sm text-slate-600" id="confirm-message">Are you sure?</p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-confirm-no" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button id="btn-confirm-yes" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+    const STORAGE_KEY = 'karaoke_multi_show_v3';
+    const SYNC_CONFIG_KEY = 'karaoke_sync_config_v2';
+
+    function cleanText(str, stripEmojis = true) {
+      if (!str) return '';
+      let out = String(str).replace(/\*/g, '');
+      if (stripEmojis) {
+        try {
+          out = out.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '');
+        } catch (e) {
+          out = out.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu, '');
+        }
+      }
+      return out.replace(/\s+/g, ' ').trim();
+    }
+
+    function cleanPhone(str) {
+      return String(str || '').replace(/[^\d+\s-]/g, '').replace(/\s+/g, ' ').trim();
+    }
+
+    function memberKey(name) {
+      return cleanText(name).toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'member';
+    }
+
+    function createDemoData() {
+      return {
+        activeShowId: 'show_nov21',
+        shows: [
+          {
+            id: 'show_nov21',
+            name: '21 Nov - Meena Kumari & Classics',
+            date: '21 Nov 2026 · GGMUSICA, Thane',
+            songs: [
+              { id: 's1', order: 1, title: 'Choo Lene Do Najuk Honton Ko', singers: ['Abhik Sen ji'], status: 'active', partnerNeeded: false, notes: '' },
+              { id: 's2', order: 2, title: 'Yun Hi Tum Mujhse Baat Karti Ho', singers: ['Abhik Sen ji', 'Asha Ji'], status: 'active', partnerNeeded: false, notes: '' },
+              { id: 's3', order: 3, title: 'Haal Kaisa Hai Janabka', singers: ['Abhik Sen ji', 'Vasanti Ji'], status: 'active', partnerNeeded: false, notes: '' },
+              { id: 's4', order: 4, title: 'Didi Tera Dewar Diwana', singers: ['Abhik Sen ji'], status: 'active', partnerNeeded: true, notes: 'Female singer required' },
+              { id: 's5', order: 5, title: 'Masti Bhara Hai Sama', singers: ['Kailash sir', 'Vasanti Di'], status: 'active', partnerNeeded: false, notes: '' },
+              { id: 's6', order: 6, title: 'Tum Hi Ho', singers: ['Pravin D'], status: 'cancelled', replacedById: 's7', partnerNeeded: false, notes: 'Replaced later' },
+              { id: 's7', order: 7, title: 'Do Sitaronka Zami Par Hai Milan', singers: ['Pravin D'], status: 'active', partnerNeeded: false, notes: 'Replacement for Tum Hi Ho' },
+              { id: 's8', order: 8, title: 'Ajeeb Dastan Ye Kaha Shuru', singers: ['Hari'], status: 'active', partnerNeeded: false, notes: '' }
+            ]
+          },
+          {
+            id: 'show_nov28',
+            name: '28 Nov - Kishore & Retro Duets',
+            date: '28 Nov 2026 · GGMUSICA, Thane',
+            songs: [
+              { id: 'n1', order: 1, title: 'Pal Pal Dil Ke Paas', singers: ['Harish sir'], status: 'active', partnerNeeded: false, notes: '' },
+              { id: 'n2', order: 2, title: 'Tere Bina Zindagi Se', singers: ['Abhik Sen ji', 'Asha Ji'], status: 'active', partnerNeeded: false, notes: '' }
+            ]
+          }
+        ],
+        members: [
+          { id: 'abhik_sen_ji', name: 'Abhik Sen ji', phone: '+91 98201 11223' },
+          { id: 'asha_ji', name: 'Asha Ji', phone: '+91 98202 33445' },
+          { id: 'vasanti_ji', name: 'Vasanti Ji', phone: '+91 98203 55667' },
+          { id: 'pravin_d', name: 'Pravin D', phone: '' }
+        ]
+      };
+    }
+
+    let state = {
+      activeShowId: 'show_nov21',
+      shows: [],
+      members: [],
+      activeTab: 'singers',
+      search: '',
+      showCancelled: false,
+      lineupFilter: 'all',
+      modalMode: 'add',
+      targetSongId: null,
+      showModalMode: 'create',
+      editingMemberId: null,
+      waMode: 'auto',
+      parsedWaActions: []
+    };
+
+    let cloud = {
+      enabled: false,
+      db: null,
+      unsubShows: null,
+      unsubSongs: null,
+      unsubMembers: null,
+      configRaw: ''
+    };
+
+    function getActiveShow() {
+      let show = state.shows.find((s) => s.id === state.activeShowId);
+      if (!show && state.shows.length > 0) {
+        show = state.shows[0];
+        state.activeShowId = show.id;
+      }
+      return show || null;
+    }
+
+    function getActiveSongs() {
+      const show = getActiveShow();
+      return show ? show.songs : [];
+    }
+
+    function getMemberPhone(name) {
+      const key = memberKey(name);
+      const found = state.members.find((m) => m.id === key || m.name.toLowerCase() === cleanText(name).toLowerCase());
+      return found ? found.phone : '';
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.shows) && parsed.shows.length > 0) {
+            state.shows = parsed.shows;
+            state.activeShowId = parsed.activeShowId || parsed.shows[0].id;
+            state.members = Array.isArray(parsed.members) ? parsed.members : [];
+            return;
+          }
+        }
+      } catch (e) {}
+      const demo = createDemoData();
+      state.shows = demo.shows;
+      state.activeShowId = demo.activeShowId;
+      state.members = demo.members;
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            activeShowId: state.activeShowId,
+            shows: state.shows,
+            members: state.members
+          })
+        );
+      } catch (e) {}
+    }
+
+    // Cloud & Local Mutations
+    function upsertSong(songObj) {
+      const show = getActiveShow();
+      if (!show) return;
+      const idx = show.songs.findIndex((s) => s.id === songObj.id);
+      if (idx >= 0) show.songs[idx] = songObj;
+      else show.songs.push(songObj);
+      saveLocalState();
+      if (cloud.enabled && cloud.db) {
+        try {
+          cloud.db.collection('shows').doc(show.id).collection('songs').doc(songObj.id).set(songObj);
+        } catch (e) {}
+      }
+    }
+
+    function removeSongById(id) {
+      const show = getActiveShow();
+      if (!show) return;
+      show.songs = show.songs.filter((s) => s.id !== id);
+      saveLocalState();
+      if (cloud.enabled && cloud.db) {
+        try {
+          cloud.db.collection('shows').doc(show.id).collection('songs').doc(id).delete();
+        } catch (e) {}
+      }
+    }
+
+    function syncOrdersToCloud() {
+      const show = getActiveShow();
+      if (!show) return;
+      saveLocalState();
+      if (cloud.enabled && cloud.db) {
+        try {
+          const batch = cloud.db.batch();
+          const col = cloud.db.collection('shows').doc(show.id).collection('songs');
+          show.songs.forEach((s) => batch.set(col.doc(s.id), s));
+          batch.commit();
+        } catch (e) {}
+      }
+    }
+
+    function upsertShowMeta(showObj) {
+      saveLocalState();
+      if (cloud.enabled && cloud.db) {
+        try {
+          cloud.db.collection('shows_meta').doc(showObj.id).set({
+            id: showObj.id,
+            name: showObj.name,
+            date: showObj.date || ''
+          });
+        } catch (e) {}
+      }
+    }
+
+    function upsertMember(name, phone) {
+      const cleanedName = cleanText(name);
+      const cleanedPhone = cleanPhone(phone);
+      if (!cleanedName) return;
+      const id = memberKey(cleanedName);
+      const obj = { id, name: cleanedName, phone: cleanedPhone };
+      const idx = state.members.findIndex((m) => m.id === id);
+      if (idx >= 0) state.members[idx] = obj;
+      else state.members.push(obj);
+      saveLocalState();
+      if (cloud.enabled && cloud.db) {
+        try {
+          cloud.db.collection('members').doc(id).set(obj);
+        } catch (e) {}
+      }
+    }
+
+    function deleteMemberById(id) {
+      state.members = state.members.filter((m) => m.id !== id);
+      saveLocalState();
+      if (cloud.enabled && cloud.db) {
+        try {
+          cloud.db.collection('members').doc(id).delete();
+        } catch (e) {}
+      }
+    }
+
+    function parseFirebaseConfigInput(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) return null;
+      try {
+        return JSON.parse(trimmed);
+      } catch (e) {
+        const objMatch = trimmed.match(/\{[\s\S]*\}/);
+        if (!objMatch) return null;
+        try {
+          const jsonified = objMatch[0]
+            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+            .replace(/'/g, '"')
+            .replace(/,\s*}/g, '}');
+          return JSON.parse(jsonified);
+        } catch (err) {
+          return null;
+        }
+      }
+    }
+
+    function subscribeActiveShowSongs() {
+      if (!cloud.enabled || !cloud.db) return;
+      if (cloud.unsubSongs) {
+        cloud.unsubSongs();
+        cloud.unsubSongs = null;
+      }
+      const show = getActiveShow();
+      if (!show) return;
+
+      cloud.unsubSongs = cloud.db
+        .collection('shows')
+        .doc(show.id)
+        .collection('songs')
+        .orderBy('order')
+        .onSnapshot((snapshot) => {
+          const remoteSongs = [];
+          snapshot.forEach((doc) => remoteSongs.push(doc.data()));
+          if (remoteSongs.length > 0 || snapshot.metadata.fromCache === false) {
+            const target = state.shows.find((s) => s.id === show.id);
+            if (target) {
+              target.songs = remoteSongs.sort((a, b) => (a.order || 0) - (b.order || 0));
+              saveLocalState();
+              renderAll();
+            }
+          }
+        });
+    }
+
+    function connectCloudSync(configRaw, showFeedback = true) {
+      const cfg = parseFirebaseConfigInput(configRaw);
+      if (!cfg || !cfg.projectId || !cfg.apiKey) {
+        if (showFeedback) showToast('Invalid Firebase config. Check apiKey and projectId.');
+        return false;
+      }
+      if (!window.firebase) {
+        if (showFeedback) showToast('Firebase SDK not loaded. Check internet connection.');
+        return false;
+      }
+
+      try {
+        disconnectCloudSync(false);
+        const appName = 'karaoke-multi-sync';
+        let app = window.firebase.apps.find((a) => a.name === appName);
+        if (!app) app = window.firebase.initializeApp(cfg, appName);
+        const db = app.firestore();
+        cloud.db = db;
+        cloud.configRaw = configRaw;
+        cloud.enabled = true;
+
+        try {
+          localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify({ configRaw }));
+        } catch (e) {}
+
+        cloud.unsubShows = db.collection('shows_meta').onSnapshot((snap) => {
+          const metas = [];
+          snap.forEach((doc) => metas.push(doc.data()));
+          if (metas.length > 0) {
+            metas.forEach((meta) => {
+              const existing = state.shows.find((s) => s.id === meta.id);
+              if (existing) {
+                existing.name = meta.name;
+                existing.date = meta.date || '';
+              } else {
+                state.shows.push({ id: meta.id, name: meta.name, date: meta.date || '', songs: [] });
+              }
+            });
+            saveLocalState();
+            renderAll();
+          }
+        });
+
+        cloud.unsubMembers = db.collection('members').onSnapshot((snap) => {
+          const remoteMembers = [];
+          snap.forEach((doc) => remoteMembers.push(doc.data()));
+          if (remoteMembers.length > 0 || snap.metadata.fromCache === false) {
+            state.members = remoteMembers;
+            saveLocalState();
+            renderAll();
+          }
+        });
+
+        subscribeActiveShowSongs();
+        updateSyncUI();
+        if (showFeedback) showToast('Connected to live multi-organizer sync!');
+        return true;
+      } catch (e) {
+        if (showFeedback) showToast('Could not connect: ' + e.message);
+        return false;
+      }
+    }
+
+    function disconnectCloudSync(showFeedback = true) {
+      if (cloud.unsubShows) { cloud.unsubShows(); cloud.unsubShows = null; }
+      if (cloud.unsubSongs) { cloud.unsubSongs(); cloud.unsubSongs = null; }
+      if (cloud.unsubMembers) { cloud.unsubMembers(); cloud.unsubMembers = null; }
+      cloud.enabled = false;
+      cloud.db = null;
+      if (showFeedback) {
+        try { localStorage.removeItem(SYNC_CONFIG_KEY); } catch (e) {}
+        updateSyncUI();
+        showToast('Switched to Local Only mode');
+      }
+    }
+
+    function pushAllToCloud() {
+      if (!cloud.enabled || !cloud.db) return;
+      try {
+        const batch = cloud.db.batch();
+        state.shows.forEach((show) => {
+          batch.set(cloud.db.collection('shows_meta').doc(show.id), {
+            id: show.id,
+            name: show.name,
+            date: show.date || ''
+          });
+          const col = cloud.db.collection('shows').doc(show.id).collection('songs');
+          show.songs.forEach((song) => {
+            batch.set(col.doc(song.id), song);
+          });
+        });
+        state.members.forEach((m) => {
+          batch.set(cloud.db.collection('members').doc(m.id), m);
+        });
+        batch.commit().then(() => showToast('Pushed all shows & contacts to cloud!'));
+      } catch (e) {
+        showToast('Push failed: ' + e.message);
+      }
+    }
+
+    function updateSyncUI() {
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-label');
+      const banner = document.getElementById('sync-status-banner');
+      const btnDisconnect = document.getElementById('btn-disconnect-sync');
+      const btnPush = document.getElementById('btn-push-local');
+
+      if (cloud.enabled) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        label.textContent = 'Live Synced';
+        banner.innerHTML = 'Connected to <strong>Live Multi-Organizer Sync</strong>. Shows, songs, and member contacts update across phones.';
+        banner.className = 'p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800';
+        btnDisconnect.classList.remove('hidden');
+        btnPush.classList.remove('hidden');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        label.textContent = 'Local Only';
+        banner.innerHTML = 'Currently running in <strong>Local Only</strong> mode. Connect a free Firebase Firestore project below to sync live across phones.';
+        banner.className = 'p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700';
+        btnDisconnect.classList.add('hidden');
+        btnPush.classList.add('hidden');
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => { el.classList.add('hidden'); }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getSingerMap() {
+      const map = new Map();
+      getActiveSongs().forEach((song) => {
+        song.singers.forEach((singer) => {
+          const clean = cleanText(singer);
+          if (!clean) return;
+          if (!map.has(clean)) map.set(clean, []);
+          map.get(clean).push(song);
+        });
+      });
+      return map;
+    }
+
+    function renderShowBar() {
+      const sel = document.getElementById('show-selector');
+      sel.innerHTML = state.shows
+        .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`)
+        .join('');
+      const active = getActiveShow();
+      if (active) {
+        sel.value = active.id;
+        document.getElementById('active-show-date-badge').textContent = active.date || '';
+        document.getElementById('wa-target-show-name').textContent = active.name;
+      }
+    }
+
+    function updateStats() {
+      const songs = getActiveSongs();
+      const activeSongs = songs.filter((s) => s.status === 'active');
+      const cancelledSongs = songs.filter((s) => s.status === 'cancelled');
+      const partnerNeededCount = activeSongs.filter((s) => s.partnerNeeded && s.singers.length === 1).length;
+      const activeSingerSet = new Set();
+      activeSongs.forEach((s) => s.singers.forEach((name) => activeSingerSet.add(name)));
+
+      document.getElementById('stat-total-songs').textContent = activeSongs.length;
+      document.getElementById('stat-total-singers').textContent = activeSingerSet.size;
+      document.getElementById('stat-partner-needed').textContent = partnerNeededCount;
+      document.getElementById('stat-total-cancelled').textContent = cancelledSongs.length;
+
+      const allNames = new Set([...Array.from(getSingerMap().keys()), ...state.members.map((m) => m.name)]);
+      document.getElementById('singer-suggestions').innerHTML = Array.from(allNames)
+        .sort()
+        .map((n) => `<option value="${escapeHtml(n)}"></option>`)
+        .join('');
+    }
+
+    function renderSingersView() {
+      const container = document.getElementById('view-singers');
+      const map = getSingerMap();
+      const q = state.search.trim().toLowerCase();
+
+      const singerEntries = Array.from(map.entries())
+        .map(([singer, songs]) => {
+          const phone = getMemberPhone(singer);
+          const activeCount = songs.filter((s) => s.status === 'active').length;
+          const cancelledCount = songs.filter((s) => s.status === 'cancelled').length;
+          const visibleSongs = songs.filter((s) => {
+            if (!state.showCancelled && s.status === 'cancelled') return false;
+            if (!q) return true;
+            return (
+              singer.toLowerCase().includes(q) ||
+              phone.toLowerCase().includes(q) ||
+              s.title.toLowerCase().includes(q) ||
+              s.singers.some((p) => p.toLowerCase().includes(q))
+            );
+          });
+          return { singer, phone, activeCount, cancelledCount, visibleSongs };
+        })
+        .filter((entry) => entry.visibleSongs.length > 0 || (q && entry.singer.toLowerCase().includes(q)))
+        .sort((a, b) => b.activeCount - a.activeCount || a.singer.localeCompare(b.singer));
+
+      if (singerEntries.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+            <p class="text-sm font-semibold text-slate-700">No songs in this show yet</p>
+            <p class="text-xs text-slate-500 mt-1">Click <strong>Add Song</strong> or use <strong>WhatsApp Import</strong> to populate this show.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = singerEntries
+        .map(({ singer, phone, activeCount, cancelledCount, visibleSongs }) => {
+          const rowsHtml = visibleSongs
+            .map((song) => {
+              const partners = song.singers.filter((p) => p !== singer);
+              const isDuet = partners.length > 0;
+              const isPartnerNeeded = song.partnerNeeded && !isDuet;
+              const isCancelled = song.status === 'cancelled';
+              const replacement = song.replacedById
+                ? getActiveSongs().find((x) => x.id === song.replacedById)
+                : null;
+
+              let badgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">Solo</span>`;
+              if (isDuet) {
+                badgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">Duet with ${escapeHtml(partners.join(' & '))}</span>`;
+              } else if (isPartnerNeeded) {
+                badgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">Partner Needed</span>`;
+              }
+
+              return `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2.5 px-3 rounded-xl border ${
+                  isCancelled ? 'bg-slate-50 border-slate-200/70 opacity-75' : 'bg-white border-slate-200'
+                }">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm font-semibold ${
+                        isCancelled ? 'line-through text-slate-400' : 'text-slate-900'
+                      }">${escapeHtml(song.title)}</span>
+                      ${badgeHtml}
+                      ${
+                        isCancelled
+                          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-600 border border-rose-200">
+                               ${replacement ? `Replaced by "${escapeHtml(replacement.title)}"` : 'Cancelled'}
+                             </span>`
+                          : ''
+                      }
+                    </div>
+                    ${song.notes ? `<p class="text-xs text-slate-500 mt-0.5">${escapeHtml(song.notes)}</p>` : ''}
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    ${
+                      isCancelled
+                        ? `<button type="button" data-action="restore" data-id="${song.id}"
+                             class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">Restore</button>
+                           <button type="button" data-action="delete" data-id="${song.id}"
+                             class="px-2 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">Delete</button>`
+                        : `${
+                             isPartnerNeeded
+                               ? `<button type="button" data-action="assign" data-id="${song.id}"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 transition">Assign Partner</button>`
+                               : ''
+                           }
+                           <button type="button" data-action="replace" data-id="${song.id}"
+                             class="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">Replace</button>
+                           <button type="button" data-action="edit" data-id="${song.id}"
+                             class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Edit</button>
+                           <button type="button" data-action="cancel" data-id="${song.id}"
+                             class="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-50 text-rose-600 hover:bg-rose-100 transition">Cancel</button>`
+                    }
+                  </div>
+                </div>`;
+            })
+            .join('');
+
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center justify-center">
+                    ${escapeHtml(singer.charAt(0).toUpperCase())}
+                  </div>
+                  <div>
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(singer)}</h3>
+                    <div class="flex items-center gap-2 text-xs text-slate-500">
+                      ${
+                        phone
+                          ? `<a href="tel:${escapeHtml(phone.replace(/\s+/g, ''))}" class="hover:text-indigo-600 font-medium">${escapeHtml(phone)}</a>`
+                          : `<span>No phone saved</span>`
+                      }
+                      <button type="button" data-action="edit-phone" data-singer="${escapeHtml(singer)}"
+                        class="text-indigo-600 hover:underline font-medium">
+                        ${phone ? 'Edit' : '+ Add phone'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+                    ${activeCount} active ${activeCount === 1 ? 'song' : 'songs'}
+                  </span>
+                  ${
+                    cancelledCount > 0
+                      ? `<span class="px-2 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-500">
+                           ${cancelledCount} cancelled
+                         </span>`
+                      : ''
+                  }
+                  <button type="button" data-action="add-for-singer" data-singer="${escapeHtml(singer)}"
+                    class="px-2.5 py-1 rounded-lg text-xs font-semibold text-indigo-600 hover:bg-indigo-50 transition">
+                    + Add
+                  </button>
+                </div>
+              </div>
+              <div class="space-y-2">${rowsHtml}</div>
+            </div>`;
+        })
+        .join('');
+    }
+
+    function renderLineupView() {
+      const container = document.getElementById('view-lineup');
+      const q = state.search.trim().toLowerCase();
+      const allSongs = getActiveSongs();
+
+      const filtered = allSongs.filter((s) => {
+        if (!state.showCancelled && s.status === 'cancelled') return false;
+        if (state.lineupFilter === 'solo' && (s.singers.length > 1 || s.partnerNeeded)) return false;
+        if (state.lineupFilter === 'duet' && s.singers.length < 2) return false;
+        if (state.lineupFilter === 'needed' && !(s.partnerNeeded && s.singers.length === 1)) return false;
+        if (!q) return true;
+        return s.title.toLowerCase().includes(q) || s.singers.some((p) => p.toLowerCase().includes(q));
+      });
+
+      const activeCount = allSongs.filter((s) => s.status === 'active').length;
+
+      const filterBar = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-lineup-filter="all" class="px-3 py-1 rounded-lg text-xs font-semibold ${
+              state.lineupFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">All</button>
+            <button type="button" data-lineup-filter="solo" class="px-3 py-1 rounded-lg text-xs font-semibold ${
+              state.lineupFilter === 'solo' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">Solos</button>
+            <button type="button" data-lineup-filter="duet" class="px-3 py-1 rounded-lg text-xs font-semibold ${
+              state.lineupFilter === 'duet' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">Duets</button>
+            <button type="button" data-lineup-filter="needed" class="px-3 py-1 rounded-lg text-xs font-semibold ${
+              state.lineupFilter === 'needed' ? 'bg-amber-600 text-white' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+            }">Partner Needed</button>
+          </div>
+          <span class="text-xs font-semibold text-slate-600">
+            Total Active Performances: <strong class="text-indigo-600">${activeCount}</strong>
+          </span>
+        </div>`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          filterBar +
+          `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+            No songs match this filter in the active show.
+          </div>`;
+        return;
+      }
+
+      let activeIndex = 0;
+      const listHtml = filtered
+        .map((song) => {
+          const isCancelled = song.status === 'cancelled';
+          if (!isCancelled) activeIndex += 1;
+          const isDuet = song.singers.length > 1;
+          const isPartnerNeeded = song.partnerNeeded && !isDuet;
+          const idxInState = allSongs.findIndex((x) => x.id === song.id);
+
+          return `
+            <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+              isCancelled ? 'opacity-65 bg-slate-50' : ''
+            }">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                  isCancelled ? 'bg-rose-50 text-rose-500' : 'bg-indigo-50 text-indigo-700'
+                }">
+                  ${isCancelled ? '-' : activeIndex}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-sm font-semibold ${
+                      isCancelled ? 'line-through text-slate-400' : 'text-slate-900'
+                    }">${escapeHtml(song.title)}</span>
+                    ${
+                      isDuet
+                        ? `<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">Duet</span>`
+                        : isPartnerNeeded
+                        ? `<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">Partner Needed</span>`
+                        : ''
+                    }
+                  </div>
+                  <p class="text-xs text-slate-600 mt-0.5">
+                    Singer${isDuet ? 's' : ''}: <strong>${escapeHtml(song.singers.join(' & '))}</strong>
+                    ${song.notes ? ` · ${escapeHtml(song.notes)}` : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1 shrink-0">
+                <button type="button" data-action="move-up" data-id="${song.id}" ${
+                  idxInState === 0 ? 'disabled' : ''
+                } class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30" title="Move up">
+                  <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-action="move-down" data-id="${song.id}" ${
+                  idxInState === allSongs.length - 1 ? 'disabled' : ''
+                } class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30" title="Move down">
+                  <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                </button>
+                ${
+                  isCancelled
+                    ? `<button type="button" data-action="restore" data-id="${song.id}"
+                         class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Restore</button>`
+                    : `${
+                         isPartnerNeeded
+                           ? `<button type="button" data-action="assign" data-id="${song.id}"
+                                class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200">Assign</button>`
+                           : ''
+                       }
+                       <button type="button" data-action="replace" data-id="${song.id}"
+                         class="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100">Replace</button>
+                       <button type="button" data-action="cancel" data-id="${song.id}"
+                         class="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-50 text-rose-600 hover:bg-rose-100">Cancel</button>`
+                }
+              </div>
+            </div>`;
+        })
+        .join('');
+
+      container.innerHTML = filterBar + `<div class="space-y-2">${listHtml}</div>`;
+    }
+
+    function renderMembersView() {
+      const container = document.getElementById('view-members');
+      const q = state.search.trim().toLowerCase();
+      const singerMap = getSingerMap();
+
+      // Merge saved members + any singers appearing in the active show
+      const mergedMap = new Map();
+      state.members.forEach((m) => {
+        mergedMap.set(m.id, { id: m.id, name: m.name, phone: m.phone || '' });
+      });
+      singerMap.forEach((_, name) => {
+        const key = memberKey(name);
+        if (!mergedMap.has(key)) {
+          mergedMap.set(key, { id: key, name, phone: '' });
+        }
+      });
+
+      const list = Array.from(mergedMap.values())
+        .filter((m) => !q || m.name.toLowerCase().includes(q) || m.phone.toLowerCase().includes(q))
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      const headerBar = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Members Contact Directory</h2>
+            <p class="text-xs text-slate-500">Saved across all shows so your father can call or message any singer</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-action="bulk-add-members"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+              <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
+              <span>Bulk Paste Contacts</span>
+            </button>
+            <button type="button" data-action="add-member"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+              <span>Add Member Contact</span>
+            </button>
+          </div>
+        </div>`;
+
+      if (list.length === 0) {
+        container.innerHTML =
+          headerBar +
+          `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+            No matching members found.
+          </div>`;
+        return;
+      }
+
+      const cardsHtml = list
+        .map((m) => {
+          const songsInShow = (singerMap.get(m.name) || []).filter((s) => s.status === 'active').length;
+          const waDigits = m.phone.replace(/[^\d]/g, '');
+
+          return `
+            <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-full bg-indigo-50 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0">
+                  ${escapeHtml(m.name.charAt(0).toUpperCase())}
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(m.name)}</p>
+                  <p class="text-xs text-slate-500">
+                    ${m.phone ? escapeHtml(m.phone) : 'No contact number'}
+                    · ${songsInShow} active ${songsInShow === 1 ? 'song' : 'songs'} in this show
+                  </p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                ${
+                  waDigits
+                    ? `<a href="tel:${escapeHtml(m.phone.replace(/\s+/g, ''))}"
+                         class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Call</a>
+                       <a href="https://wa.me/${escapeHtml(waDigits)}" target="_blank" rel="noopener"
+                         class="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">WhatsApp</a>`
+                    : ''
+                }
+                <button type="button" data-action="edit-phone" data-singer="${escapeHtml(m.name)}"
+                  class="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+                  ${m.phone ? 'Edit' : 'Add Phone'}
+                </button>
+                <button type="button" data-action="delete-member" data-id="${escapeHtml(m.id)}"
+                  class="px-2 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                  Remove
+                </button>
+              </div>
+            </div>`;
+        })
+        .join('');
+
+      container.innerHTML = headerBar + `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${cardsHtml}</div>`;
+    }
+
+    function renderAll() {
+      renderShowBar();
+      updateStats();
+      renderSingersView();
+      renderLineupView();
+      renderMembersView();
+
+      const tabSingers = document.getElementById('tab-singers');
+      const tabLineup = document.getElementById('tab-lineup');
+      const tabMembers = document.getElementById('tab-members');
+      const tabWa = document.getElementById('tab-whatsapp');
+      const vSingers = document.getElementById('view-singers');
+      const vLineup = document.getElementById('view-lineup');
+      const vMembers = document.getElementById('view-members');
+      const vWa = document.getElementById('view-whatsapp');
+      const searchWrap = document.getElementById('search-bar-wrap');
+      const toggleCancelledWrap = document.getElementById('toggle-cancelled-wrap');
+
+      [tabSingers, tabLineup, tabMembers, tabWa].forEach((t) => {
+        t.classList.remove('tab-active');
+        t.classList.add('text-slate-600');
+      });
+      [vSingers, vLineup, vMembers, vWa].forEach((v) => v.classList.add('hidden'));
+
+      if (state.activeTab === 'singers') {
+        tabSingers.classList.add('tab-active');
+        tabSingers.classList.remove('text-slate-600');
+        vSingers.classList.remove('hidden');
+        searchWrap.classList.remove('hidden');
+        toggleCancelledWrap.classList.remove('hidden');
+      } else if (state.activeTab === 'lineup') {
+        tabLineup.classList.add('tab-active');
+        tabLineup.classList.remove('text-slate-600');
+        vLineup.classList.remove('hidden');
+        searchWrap.classList.remove('hidden');
+        toggleCancelledWrap.classList.remove('hidden');
+      } else if (state.activeTab === 'members') {
+        tabMembers.classList.add('tab-active');
+        tabMembers.classList.remove('text-slate-600');
+        vMembers.classList.remove('hidden');
+        searchWrap.classList.remove('hidden');
+        toggleCancelledWrap.classList.add('hidden');
+      } else {
+        tabWa.classList.add('tab-active');
+        tabWa.classList.remove('text-slate-600');
+        vWa.classList.remove('hidden');
+        searchWrap.classList.add('hidden');
+      }
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    // Song Modal
+    function openSongModal(mode, songId = null, prefillSinger = '') {
+      state.modalMode = mode;
+      state.targetSongId = songId;
+
+      const modal = document.getElementById('song-modal');
+      const titleEl = document.getElementById('modal-title');
+      const submitBtn = document.getElementById('btn-submit-modal');
+      const banner = document.getElementById('modal-replace-banner');
+      const replacingName = document.getElementById('modal-replacing-name');
+
+      const inpTitle = document.getElementById('input-song-title');
+      const inpS1 = document.getElementById('input-singer-1');
+      const inpS2 = document.getElementById('input-singer-2');
+      const inpNeeded = document.getElementById('input-partner-needed');
+      const inpNotes = document.getElementById('input-notes');
+
+      banner.classList.add('hidden');
+      const activeSongs = getActiveSongs();
+
+      if (mode === 'add') {
+        titleEl.textContent = 'Add New Song';
+        submitBtn.textContent = 'Add Song';
+        inpTitle.value = '';
+        inpS1.value = cleanText(prefillSinger) || '';
+        inpS2.value = '';
+        inpNeeded.checked = false;
+        inpNotes.value = '';
+      } else if (mode === 'edit' || mode === 'assign') {
+        const song = activeSongs.find((s) => s.id === songId);
+        if (!song) return;
+        titleEl.textContent = mode === 'assign' ? 'Assign Duet Partner' : 'Edit Song';
+        submitBtn.textContent = mode === 'assign' ? 'Confirm Partner' : 'Save Changes';
+        inpTitle.value = song.title;
+        inpS1.value = song.singers[0] || '';
+        inpS2.value = song.singers[1] || '';
+        inpNeeded.checked = mode === 'assign' ? false : Boolean(song.partnerNeeded);
+        inpNotes.value = mode === 'assign' && /required/i.test(song.notes || '') ? '' : (song.notes || '');
+      } else if (mode === 'replace') {
+        const song = activeSongs.find((s) => s.id === songId);
+        if (!song) return;
+        titleEl.textContent = 'Replace Cancelled Song';
+        submitBtn.textContent = 'Cancel Old & Add New';
+        banner.classList.remove('hidden');
+        replacingName.textContent = `${song.title} (${song.singers.join(' & ')})`;
+        inpTitle.value = '';
+        inpS1.value = song.singers[0] || '';
+        inpS2.value = song.singers[1] || '';
+        inpNeeded.checked = false;
+        inpNotes.value = '';
+      }
+
+      modal.classList.remove('hidden');
+      if (mode === 'assign') inpS2.focus();
+      else inpTitle.focus();
+    }
+
+    function closeSongModal() {
+      document.getElementById('song-modal').classList.add('hidden');
+    }
+
+    // Show Modal
+    function openShowModal(mode) {
+      state.showModalMode = mode;
+      const modal = document.getElementById('show-modal');
+      const titleEl = document.getElementById('show-modal-title');
+      const inpName = document.getElementById('input-show-name');
+      const inpDate = document.getElementById('input-show-date');
+
+      if (mode === 'create') {
+        titleEl.textContent = 'Create New Show';
+        inpName.value = '';
+        inpDate.value = '';
+      } else {
+        const active = getActiveShow();
+        if (!active) return;
+        titleEl.textContent = 'Rename Show';
+        inpName.value = active.name;
+        inpDate.value = active.date || '';
+      }
+      modal.classList.remove('hidden');
+      inpName.focus();
+    }
+
+    // Member Modal
+    function openMemberModal(singerName = '') {
+      const cleanName = cleanText(singerName);
+      document.getElementById('member-modal-title').textContent = cleanName ? 'Edit Member Contact' : 'Add Member Contact';
+      document.getElementById('input-member-name').value = cleanName;
+      document.getElementById('input-member-phone').value = cleanName ? getMemberPhone(cleanName) : '';
+      document.getElementById('member-modal').classList.remove('hidden');
+      if (cleanName) document.getElementById('input-member-phone').focus();
+      else document.getElementById('input-member-name').focus();
+    }
+
+    // Confirmation Modal
+    let confirmCallback = null;
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    // WhatsApp Chat Parser
+    function stripWaPrefix(line) {
+      const m = line.match(/^(?:\[?\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM|am|pm)?\]?\s*(?:-|\])?\s*)([^:]+):\s*(.+)$/);
+      if (m) return { sender: m[1].trim(), text: m[2].trim() };
+      return { sender: '', text: line.trim() };
+    }
+
+    function splitSingers(raw, stripEmojis) {
+      return raw
+        .split(/\s*(?:&|\+|,|with)\s*/i)
+        .map((s) => cleanText(s, stripEmojis))
+        .filter(Boolean)
+        .slice(0, 2);
+    }
+
+    function isLikelySingerHeader(rawLine, cleanedLine) {
+      if (/^[\u{1F339}\u{1F33A}\u{1F33B}\u{1F33C}\u{1F490}]/u.test(rawLine)) return true;
+      if (/^(?:my\s+songs|solo\s+songs|duets?)\s*:?$/i.test(cleanedLine)) return false;
+      if (/^\d+\s*\.\s*[A-Za-z][A-Za-z\s.]{2,30}(?:ji|sir|mam|madam|di)$/i.test(cleanedLine)) return true;
+      return false;
+    }
+
+    function parseWhatsAppText(rawText) {
+      const stripEmojis = document.getElementById('wa-strip-emojis').checked;
+      const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const actions = [];
+
+      if (state.waMode === 'bulk') {
+        const bulkSinger = cleanText(document.getElementById('wa-bulk-singer').value, stripEmojis);
+        if (!bulkSinger) return [];
+        lines.forEach((rawLine) => {
+          const { text } = stripWaPrefix(rawLine);
+          let title = cleanText(text, stripEmojis);
+          title = title.replace(/^(?:\(\d+\)|\d+[._\s-]*)\s*/, '').replace(/^["']|["']$/g, '').trim();
+          if (title && !/^(female|male)\s+singer\s+required/i.test(title)) {
+            actions.push({ type: 'add', title, singers: [bulkSinger], partnerNeeded: false, notes: '' });
+          }
+        });
+        return actions;
+      }
+
+      let currentMasterSinger = '';
+      for (let i = 0; i < lines.length; i++) {
+        const rawLine = lines[i];
+        const { sender, text } = stripWaPrefix(rawLine);
+        const cleaned = cleanText(text, stripEmojis);
+        if (!cleaned) continue;
+
+        if (/^\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(cleaned)) continue;
+        if (/^(?:ggmusica|madhu\s+meena|my\s+songs|solo\s+songs|duets?)\b/i.test(cleaned) && cleaned.length < 50 && !/\d/.test(cleaned)) continue;
+
+        if (isLikelySingerHeader(text, cleaned)) {
+          currentMasterSinger = cleaned.replace(/^\d+\s*[._-]?\s*/, '').trim();
+          continue;
+        }
+
+        if (/^(?:female|male)\s+singer\s+required$/i.test(cleaned)) {
+          const prev = actions[actions.length - 1];
+          if (prev && prev.type === 'add') {
+            prev.partnerNeeded = true;
+            prev.notes = cleaned;
+          }
+          continue;
+        }
+
+        const replaceMatch =
+          cleaned.match(/^replace\s+(.+?)\s+with\s+(.+)$/i) ||
+          cleaned.match(/^cancel\s+(.+?)[,;]\s*(?:add|new)\s+(.+)$/i);
+
+        if (replaceMatch) {
+          const oldTitle = cleanText(replaceMatch[1], stripEmojis);
+          let newPart = cleanText(replaceMatch[2], stripEmojis);
+          let newSingers = sender ? [cleanText(sender, stripEmojis)] : [];
+          const dashParts = newPart.split(/\s+[-–]\s+/);
+          if (dashParts.length >= 2) {
+            newPart = dashParts[0].trim();
+            newSingers = splitSingers(dashParts.slice(1).join(' - '), stripEmojis);
+          }
+          actions.push({ type: 'replace', oldTitle, newTitle: newPart, singers: newSingers });
+          continue;
+        }
+
+        const cancelMatch = cleaned.match(/^(?:cancel|remove|drop)\s*:?\s+(.+)$/i);
+        if (cancelMatch) {
+          actions.push({ type: 'cancel', title: cleanText(cancelMatch[1], stripEmojis), sender: cleanText(sender, stripEmojis) });
+          continue;
+        }
+
+        const numberedMatch = cleaned.match(/^(?:\(\d+\)|\d+[._)]|\d+(?=[A-Za-z]))\s*(.+)$/);
+        if (numberedMatch && currentMasterSinger) {
+          let body = numberedMatch[1].replace(/^["']|["']$/g, '').trim();
+          let partnerNeeded = false;
+          let notes = '';
+          let singers = [currentMasterSinger];
+
+          if (/female\s+singer\s+required/i.test(body)) {
+            partnerNeeded = true;
+            notes = 'Female singer required';
+            body = body.replace(/female\s+singer\s+required/i, '').trim();
+          } else if (/male\s+singer\s+required/i.test(body)) {
+            partnerNeeded = true;
+            notes = 'Male singer required';
+            body = body.replace(/male\s+singer\s+required/i, '').trim();
+          }
+
+          body = body.replace(/\(\s*solo\s*\)/i, '').trim();
+          const withMatch = body.match(/^(.+?)\s+with\s+(.+)$/i);
+          if (withMatch) {
+            body = withMatch[1].trim();
+            const partner = cleanText(withMatch[2], stripEmojis);
+            if (partner && partner.toLowerCase() !== currentMasterSinger.toLowerCase()) {
+              singers.push(partner);
+            }
+          }
+
+          if (body) actions.push({ type: 'add', title: body, singers, partnerNeeded, notes });
+          continue;
+        }
+
+        const dashParts = cleaned.split(/\s+[-–]\s+/);
+        if (dashParts.length >= 2) {
+          const title = cleanText(dashParts[0], stripEmojis);
+          const singers = splitSingers(dashParts.slice(1).join(' - '), stripEmojis);
+          if (title && singers.length > 0) {
+            const senderPhone = /^\+?\d[\d\s-]{7,15}$/.test(sender) ? cleanPhone(sender) : '';
+            actions.push({ type: 'add', title, singers, partnerNeeded: false, notes: '', senderPhone });
+            continue;
+          }
+        }
+
+        if (sender && cleaned.length > 2 && cleaned.length < 90) {
+          actions.push({ type: 'add', title: cleaned, singers: [cleanText(sender, stripEmojis)], partnerNeeded: false, notes: '' });
+        }
+      }
+      return actions;
+    }
+
+    function renderWaPreview() {
+      const container = document.getElementById('wa-preview-list');
+      const applyBtn = document.getElementById('btn-apply-wa');
+      const actions = state.parsedWaActions;
+
+      if (actions.length === 0) {
+        applyBtn.disabled = true;
+        container.innerHTML = `
+          <div class="text-xs text-slate-400 py-10 text-center border border-dashed border-slate-200 rounded-xl">
+            No recognizable songs found. In Bulk mode, make sure you enter a Singer Name above.
+          </div>`;
+        return;
+      }
+
+      applyBtn.disabled = false;
+      container.innerHTML = actions
+        .map((act) => {
+          if (act.type === 'add') {
+            return `
+              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="font-bold text-emerald-700 uppercase mr-1.5">ADD</span>
+                  <strong class="text-slate-900">${escapeHtml(act.title)}</strong>
+                  <span class="text-slate-600"> — ${escapeHtml(act.singers.join(' & '))}</span>
+                  ${act.partnerNeeded ? `<span class="ml-1 text-amber-700 font-medium">(Partner Needed)</span>` : ''}
+                </div>
+                ${act.singers.length > 1 ? '<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-semibold shrink-0">Duet</span>' : ''}
+              </div>`;
+          }
+          if (act.type === 'cancel') {
+            return `
+              <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs">
+                <span class="font-bold text-rose-700 uppercase mr-1.5">CANCEL</span>
+                <strong class="text-slate-900">${escapeHtml(act.title)}</strong>
+              </div>`;
+          }
+          return `
+            <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs">
+              <span class="font-bold text-amber-700 uppercase mr-1.5">REPLACE</span>
+              <span class="line-through text-slate-500">${escapeHtml(act.oldTitle)}</span>
+              <span class="mx-1">-></span>
+              <strong class="text-slate-900">${escapeHtml(act.newTitle)}</strong>
+              ${act.singers.length ? `<span class="text-slate-600"> (${escapeHtml(act.singers.join(' & '))})</span>` : ''}
+            </div>`;
+        })
+        .join('');
+    }
+
+    function applyWaActions() {
+      const show = getActiveShow();
+      if (!show) return;
+      let added = 0;
+      let cancelled = 0;
+      let replaced = 0;
+      let maxOrder = show.songs.reduce((m, s) => Math.max(m, s.order || 0), 0);
+
+      state.parsedWaActions.forEach((act) => {
+        if (act.type === 'add') {
+          maxOrder += 1;
+          upsertSong({
+            id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            order: maxOrder,
+            title: act.title,
+            singers: act.singers,
+            status: 'active',
+            partnerNeeded: Boolean(act.partnerNeeded),
+            notes: act.notes || ''
+          });
+          if (act.senderPhone && act.singers[0] && !getMemberPhone(act.singers[0])) {
+            upsertMember(act.singers[0], act.senderPhone);
+          }
+          added += 1;
+        } else if (act.type === 'cancel') {
+          const match = show.songs.find(
+            (s) => s.status === 'active' && s.title.toLowerCase().includes(act.title.toLowerCase())
+          );
+          if (match) {
+            upsertSong({ ...match, status: 'cancelled' });
+            cancelled += 1;
+          }
+        } else if (act.type === 'replace') {
+          const match = show.songs.find(
+            (s) => s.status === 'active' && s.title.toLowerCase().includes(act.oldTitle.toLowerCase())
+          );
+          const newId = 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          const singers = act.singers.length > 0 ? act.singers : match ? [...match.singers] : ['Unknown'];
+          if (match) upsertSong({ ...match, status: 'cancelled', replacedById: newId });
+          maxOrder += 1;
+          upsertSong({
+            id: newId,
+            order: maxOrder,
+            title: act.newTitle,
+            singers,
+            status: 'active',
+            partnerNeeded: false,
+            notes: match ? `Replaced ${match.title}` : ''
+          });
+          replaced += 1;
+        }
+      });
+
+      state.parsedWaActions = [];
+      document.getElementById('wa-textarea').value = '';
+      renderWaPreview();
+      state.activeTab = 'singers';
+      renderAll();
+      showToast(`Updated "${show.name}": ${added} added, ${replaced} replaced, ${cancelled} cancelled`);
+    }
+
+    function copyShowSummary() {
+      const show = getActiveShow();
+      if (!show) return;
+      const active = show.songs.filter((s) => s.status === 'active');
+      const lines = [show.name, show.date ? show.date : '', `Total Songs: ${active.length}`, ''].filter((x, i) => i !== 1 || x !== '');
+
+      const map = getSingerMap();
+      Array.from(map.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .forEach(([singer, songs], sIdx) => {
+          const act = songs.filter((s) => s.status === 'active');
+          if (act.length === 0) return;
+          lines.push(`${sIdx + 1}. ${singer}`);
+          act.forEach((s, idx) => {
+            const partners = s.singers.filter((p) => p !== singer);
+            let tag = '(Solo)';
+            if (partners.length > 0) tag = `with *${partners.join(' & ')}*`;
+            else if (s.partnerNeeded) tag = '(Partner required)';
+            lines.push(`(${idx + 1}) ${s.title} ${tag}`);
+          });
+          lines.push('');
+        });
+
+      const text = lines.join('\n').trim();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast('Clean lineup copied for WhatsApp!'),
+          () => fallbackCopy(text)
+        );
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Clean lineup copied for WhatsApp!');
+      } catch (e) {
+        showToast('Could not copy automatically.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadLocalState();
+      try {
+        const savedSync = localStorage.getItem(SYNC_CONFIG_KEY);
+        if (savedSync) {
+          const parsed = JSON.parse(savedSync);
+          if (parsed && parsed.configRaw) {
+            document.getElementById('input-firebase-config').value = parsed.configRaw;
+            connectCloudSync(parsed.configRaw, false);
+          }
+        }
+      } catch (e) {}
+      updateSyncUI();
+      renderAll();
+
+      // Show Switcher
+      document.getElementById('show-selector').addEventListener('change', (e) => {
+        state.activeShowId = e.target.value;
+        saveLocalState();
+        subscribeActiveShowSongs();
+        renderAll();
+      });
+
+      document.getElementById('btn-new-show').addEventListener('click', () => openShowModal('create'));
+      document.getElementById('btn-edit-show').addEventListener('click', () => openShowModal('rename'));
+      document.getElementById('btn-close-show-modal').addEventListener('click', () => document.getElementById('show-modal').classList.add('hidden'));
+      document.getElementById('btn-cancel-show-modal').addEventListener('click', () => document.getElementById('show-modal').classList.add('hidden'));
+
+      document.getElementById('show-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = cleanText(document.getElementById('input-show-name').value);
+        const date = cleanText(document.getElementById('input-show-date').value);
+        if (!name) return;
+
+        if (state.showModalMode === 'create') {
+          const id = 'show_' + Date.now();
+          const newShow = { id, name, date, songs: [] };
+          state.shows.push(newShow);
+          state.activeShowId = id;
+          upsertShowMeta(newShow);
+          subscribeActiveShowSongs();
+          showToast(`Created show "${name}"`);
+        } else {
+          const active = getActiveShow();
+          if (active) {
+            active.name = name;
+            active.date = date;
+            upsertShowMeta(active);
+            showToast(`Renamed show to "${name}"`);
+          }
+        }
+        document.getElementById('show-modal').classList.add('hidden');
+        renderAll();
+      });
+
+      document.getElementById('btn-delete-show').addEventListener('click', () => {
+        if (state.shows.length <= 1) {
+          showToast('Keep at least one show in the app.');
+          return;
+        }
+        const active = getActiveShow();
+        if (!active) return;
+        openConfirmModal('Delete Show', `Delete "${active.name}" and all its songs? Other shows will stay untouched.`, () => {
+          state.shows = state.shows.filter((s) => s.id !== active.id);
+          state.activeShowId = state.shows[0].id;
+          saveLocalState();
+          if (cloud.enabled && cloud.db) {
+            try { cloud.db.collection('shows_meta').doc(active.id).delete(); } catch (e) {}
+          }
+          subscribeActiveShowSongs();
+          renderAll();
+          showToast(`Deleted "${active.name}"`);
+        });
+      });
+
+      // Tabs
+      document.getElementById('tab-singers').addEventListener('click', () => { state.activeTab = 'singers'; renderAll(); });
+      document.getElementById('tab-lineup').addEventListener('click', () => { state.activeTab = 'lineup'; renderAll(); });
+      document.getElementById('tab-members').addEventListener('click', () => { state.activeTab = 'members'; renderAll(); });
+      document.getElementById('tab-whatsapp').addEventListener('click', () => { state.activeTab = 'whatsapp'; renderAll(); });
+
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('toggle-cancelled').addEventListener('change', (e) => {
+        state.showCancelled = e.target.checked;
+        renderAll();
+      });
+
+      // Song Modal
+      document.getElementById('btn-open-add').addEventListener('click', () => openSongModal('add'));
+      document.getElementById('btn-close-modal').addEventListener('click', closeSongModal);
+      document.getElementById('btn-cancel-modal').addEventListener('click', closeSongModal);
+      document.getElementById('btn-copy-summary').addEventListener('click', copyShowSummary);
+
+      // Member Modal
+      document.getElementById('btn-close-member-modal').addEventListener('click', () => document.getElementById('member-modal').classList.add('hidden'));
+      document.getElementById('btn-cancel-member-modal').addEventListener('click', () => document.getElementById('member-modal').classList.add('hidden'));
+      document.getElementById('member-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('input-member-name').value;
+        const phone = document.getElementById('input-member-phone').value;
+        if (!cleanText(name)) return;
+        upsertMember(name, phone);
+        document.getElementById('member-modal').classList.add('hidden');
+        renderAll();
+        showToast(`Saved contact for ${cleanText(name)}`);
+      });
+
+      // Bulk Member Modal
+      const closeBulkModal = () => document.getElementById('bulk-member-modal').classList.add('hidden');
+      document.getElementById('btn-close-bulk-member').addEventListener('click', closeBulkModal);
+      document.getElementById('btn-cancel-bulk-member').addEventListener('click', closeBulkModal);
+
+      function parseBulkContacts(raw) {
+        return raw
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .map((line) => {
+            const parts = line.split(/\t|,|\s+[-–]\s+/);
+            if (parts.length >= 2) {
+              const name = cleanText(parts[0]);
+              const phone = cleanPhone(parts.slice(1).join(' '));
+              if (name && phone) return { name, phone };
+            }
+            const m = line.match(/^(.+?)\s+(\+?\d[\d\s-]{6,15})$/);
+            if (m) {
+              const name = cleanText(m[1]);
+              const phone = cleanPhone(m[2]);
+              if (name && phone) return { name, phone };
+            }
+            return null;
+          })
+          .filter(Boolean);
+      }
+
+      document.getElementById('input-bulk-members').addEventListener('input', (e) => {
+        const list = parseBulkContacts(e.target.value);
+        document.getElementById('bulk-member-count').textContent =
+          list.length > 0 ? `Ready to save ${list.length} contact${list.length === 1 ? '' : 's'}.` : 'Supports comma, dash, or tab-separated lines (copied from Excel or WhatsApp).';
+      });
+
+      document.getElementById('bulk-member-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const list = parseBulkContacts(document.getElementById('input-bulk-members').value);
+        if (list.length === 0) {
+          showToast('No valid "Name, Phone" lines found.');
+          return;
+        }
+        list.forEach((item) => upsertMember(item.name, item.phone));
+        closeBulkModal();
+        renderAll();
+        showToast(`Saved ${list.length} member contact${list.length === 1 ? '' : 's'}!`);
+      });
+
+      // Sync Modal
+      document.getElementById('btn-open-sync').addEventListener('click', () => document.getElementById('sync-modal').classList.remove('hidden'));
+      document.getElementById('btn-close-sync').addEventListener('click', () => document.getElementById('sync-modal').classList.add('hidden'));
+      document.getElementById('sync-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cfgRaw = document.getElementById('input-firebase-config').value;
+        if (connectCloudSync(cfgRaw, true)) {
+          document.getElementById('sync-modal').classList.add('hidden');
+        }
+      });
+      document.getElementById('btn-disconnect-sync').addEventListener('click', () => disconnectCloudSync(true));
+      document.getElementById('btn-push-local').addEventListener('click', pushAllToCloud);
+
+      // Song Form Submit
+      document.getElementById('song-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = cleanText(document.getElementById('input-song-title').value);
+        const s1 = cleanText(document.getElementById('input-singer-1').value);
+        const s2 = cleanText(document.getElementById('input-singer-2').value);
+        const partnerNeeded = document.getElementById('input-partner-needed').checked;
+        const notes = cleanText(document.getElementById('input-notes').value);
+        if (!title || !s1) return;
+
+        const singers = s2 && s2.toLowerCase() !== s1.toLowerCase() ? [s1, s2] : [s1];
+        const finalNeeded = singers.length > 1 ? false : partnerNeeded;
+        const activeSongs = getActiveSongs();
+
+        if (state.modalMode === 'add') {
+          const maxOrder = activeSongs.reduce((m, s) => Math.max(m, s.order || 0), 0);
+          upsertSong({
+            id: 's_' + Date.now(),
+            order: maxOrder + 1,
+            title,
+            singers,
+            status: 'active',
+            partnerNeeded: finalNeeded,
+            notes
+          });
+          showToast(`Added "${title}"`);
+        } else if (state.modalMode === 'edit' || state.modalMode === 'assign') {
+          const song = activeSongs.find((s) => s.id === state.targetSongId);
+          if (song) {
+            upsertSong({ ...song, title, singers, partnerNeeded: finalNeeded, notes });
+            showToast(state.modalMode === 'assign' ? `Assigned ${s2 || 'partner'} to "${title}"` : `Updated "${title}"`);
+          }
+        } else if (state.modalMode === 'replace') {
+          const oldSong = activeSongs.find((s) => s.id === state.targetSongId);
+          const newId = 's_' + Date.now();
+          const maxOrder = activeSongs.reduce((m, s) => Math.max(m, s.order || 0), 0);
+          if (oldSong) upsertSong({ ...oldSong, status: 'cancelled', replacedById: newId });
+          upsertSong({
+            id: newId,
+            order: maxOrder + 1,
+            title,
+            singers,
+            status: 'active',
+            partnerNeeded: finalNeeded,
+            notes: notes || (oldSong ? `Replaced ${oldSong.title}` : '')
+          });
+          showToast(`Replaced with "${title}"`);
+        }
+
+        closeSongModal();
+        renderAll();
+      });
+
+      // Delegated clicks inside main views
+      document.querySelector('main').addEventListener('click', (e) => {
+        const filterBtn = e.target.closest('[data-lineup-filter]');
+        if (filterBtn) {
+          state.lineupFilter = filterBtn.getAttribute('data-lineup-filter');
+          renderAll();
+          return;
+        }
+
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        const activeSongs = getActiveSongs();
+
+        if (action === 'add-for-singer') {
+          openSongModal('add', null, btn.getAttribute('data-singer'));
+        } else if (action === 'edit-phone') {
+          openMemberModal(btn.getAttribute('data-singer'));
+        } else if (action === 'add-member') {
+          openMemberModal('');
+        } else if (action === 'bulk-add-members') {
+          document.getElementById('input-bulk-members').value = '';
+          document.getElementById('bulk-member-count').textContent = 'Supports comma, dash, or tab-separated lines (copied from Excel or WhatsApp).';
+          document.getElementById('bulk-member-modal').classList.remove('hidden');
+          document.getElementById('input-bulk-members').focus();
+        } else if (action === 'delete-member') {
+          deleteMemberById(id);
+          renderAll();
+          showToast('Removed member contact');
+        } else if (action === 'edit') {
+          openSongModal('edit', id);
+        } else if (action === 'assign') {
+          openSongModal('assign', id);
+        } else if (action === 'replace') {
+          openSongModal('replace', id);
+        } else if (action === 'cancel') {
+          const song = activeSongs.find((s) => s.id === id);
+          if (song) {
+            upsertSong({ ...song, status: 'cancelled' });
+            renderAll();
+            showToast(`Cancelled "${song.title}"`);
+          }
+        } else if (action === 'restore') {
+          const song = activeSongs.find((s) => s.id === id);
+          if (song) {
+            const updated = { ...song, status: 'active' };
+            delete updated.replacedById;
+            upsertSong(updated);
+            renderAll();
+            showToast(`Restored "${song.title}"`);
+          }
+        } else if (action === 'delete') {
+          removeSongById(id);
+          renderAll();
+          showToast('Deleted song entry');
+        } else if (action === 'move-up' || action === 'move-down') {
+          const idx = activeSongs.findIndex((s) => s.id === id);
+          if (idx === -1) return;
+          const swapIdx = action === 'move-up' ? idx - 1 : idx + 1;
+          if (swapIdx < 0 || swapIdx >= activeSongs.length) return;
+          [activeSongs[idx], activeSongs[swapIdx]] = [activeSongs[swapIdx], activeSongs[idx]];
+          activeSongs.forEach((s, i) => { s.order = i + 1; });
+          syncOrdersToCloud();
+          renderAll();
+        }
+      });
+
+      // WhatsApp Import Mode Toggle
+      const btnAuto = document.getElementById('wa-mode-auto');
+      const btnBulk = document.getElementById('wa-mode-bulk');
+      const bulkWrap = document.getElementById('wa-bulk-singer-wrap');
+
+      btnAuto.addEventListener('click', () => {
+        state.waMode = 'auto';
+        btnAuto.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition';
+        btnBulk.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        bulkWrap.classList.add('hidden');
+      });
+
+      btnBulk.addEventListener('click', () => {
+        state.waMode = 'bulk';
+        btnBulk.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition';
+        btnAuto.className = 'flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        bulkWrap.classList.remove('hidden');
+      });
+
+      document.getElementById('btn-load-sample-wa').addEventListener('click', () => {
+        state.waMode = 'auto';
+        btnAuto.click();
+        document.getElementById('wa-textarea').value = [
+          '21st November 2026',
+          'GGMUSICA, Thane',
+          '🌹 1.Abhik Sen ji',
+          '(1)Choo lene Do Najuk hothoko (Solo)',
+          '(4) Yun Hi Tum Mujhse Baat Karti Ho with *Asha* Ji',
+          '(7)Didi tera dewar diwana',
+          'Female singer required',
+          '🌹 Harish sir 😊 😊 🌹',
+          '1. A ke sara sara sara',
+          '🌹 Kailash sir',
+          '1_Masti bhara hai Sama with Vasanti Di',
+          'Replace Tum Hi Ho with Kesariya - Pravin D'
+        ].join('\n');
+        state.parsedWaActions = parseWhatsAppText(document.getElementById('wa-textarea').value);
+        renderWaPreview();
+      });
+
+      document.getElementById('btn-parse-wa').addEventListener('click', () => {
+        state.parsedWaActions = parseWhatsAppText(document.getElementById('wa-textarea').value);
+        renderWaPreview();
+      });
+
+      document.getElementById('btn-clear-wa').addEventListener('click', () => {
+        document.getElementById('wa-textarea').value = '';
+        state.parsedWaActions = [];
+        renderWaPreview();
+      });
+
+      document.getElementById('btn-apply-wa').addEventListener('click', applyWaActions);
+
+      // Footer Reset / Clear
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        openConfirmModal('Reset Demo Data', 'Restore the sample shows, songs, and member contacts?', () => {
+          const demo = createDemoData();
+          state.shows = demo.shows;
+          state.activeShowId = demo.activeShowId;
+          state.members = demo.members;
+          saveLocalState();
+          renderAll();
+          showToast('Demo data restored');
+        });
+      });
+
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        const active = getActiveShow();
+        if (!active) return;
+        openConfirmModal('Clear Current Show', `Remove all songs from "${active.name}"? Other shows will not be affected.`, () => {
+          const ids = active.songs.map((s) => s.id);
+          ids.forEach((id) => removeSongById(id));
+          renderAll();
+          showToast(`Cleared "${active.name}"`);
+        });
+      });
+
+      document.getElementById('btn-confirm-no').addEventListener('click', closeConfirmModal);
+      document.getElementById('btn-confirm-yes').addEventListener('click', () => {
+        if (confirmCallback) confirmCallback();
+        closeConfirmModal();
+      });
+    });
+  </script>
+</body>
+</html>
