@@ -6,8 +6,7 @@
   <title>Karaoke Show Organizer</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -416,13 +415,13 @@
     </div>
   </div>
 
-  <!-- Modal: Live Multi-Organizer Cloud Sync (Firebase Firestore) -->
+  <!-- Modal: Live Multi-Organizer Cloud Sync (Supabase Postgres) -->
   <div id="sync-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h3 class="text-base font-bold text-slate-900">Live Multi-Organizer Sync</h3>
-          <p class="text-xs text-slate-500">Syncs shows, songs, and member contacts across 2–3 organizers</p>
+          <h3 class="text-base font-bold text-slate-900">Supabase Database Sync</h3>
+          <p class="text-xs text-slate-500">Save shows, songs, and contacts in Supabase &amp; sync across 2–3 phones</p>
         </div>
         <button id="btn-close-sync" type="button" class="text-slate-400 hover:text-slate-600 p-1">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -430,14 +429,26 @@
       </div>
 
       <div id="sync-status-banner" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-        Currently running in <strong>Local Only</strong> mode. Connect a free Firebase Firestore project below to sync live across phones.
+        Currently running in <strong>Local Only</strong> mode. Connect your Supabase project below to save everything in Supabase.
+      </div>
+
+      <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900">
+        <span>First time? Run our 3-table setup in <strong>Supabase → SQL Editor</strong>:</span>
+        <button id="btn-copy-sql" type="button"
+          class="px-2.5 py-1 rounded-lg font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">
+          Copy SQL Setup
+        </button>
       </div>
 
       <form id="sync-form" class="space-y-3">
         <div>
-          <label for="input-firebase-config" class="block text-xs font-semibold text-slate-700 mb-1">Firebase Config (JSON or JS snippet from Firebase Console)</label>
-          <textarea id="input-firebase-config" rows="5"
-            placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..."}'
+          <label for="input-sb-url" class="block text-xs font-semibold text-slate-700 mb-1">Supabase Project URL</label>
+          <input id="input-sb-url" type="url" required placeholder="https://xxxxxxxxxxxx.supabase.co"
+            class="w-full px-3 py-2 text-xs sm:text-sm font-mono bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="input-sb-key" class="block text-xs font-semibold text-slate-700 mb-1">Supabase Anon Public Key</label>
+          <textarea id="input-sb-key" rows="3" required placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
             class="w-full p-2.5 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
         </div>
 
@@ -449,7 +460,7 @@
           <div class="flex items-center gap-2 ml-auto">
             <button id="btn-push-local" type="button"
               class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 transition">
-              Push All Shows &amp; Contacts to Cloud
+              Push Local Data to Supabase
             </button>
             <button type="submit"
               class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
@@ -555,13 +566,42 @@
       parsedWaActions: []
     };
 
+    const SUPABASE_SQL = `create table if not exists shows (
+  id text primary key,
+  name text not null,
+  date_label text default '',
+  created_at timestamptz default now()
+);
+
+create table if not exists members (
+  id text primary key,
+  name text not null,
+  phone text default ''
+);
+
+create table if not exists songs (
+  id text primary key,
+  show_id text not null references shows(id) on delete cascade,
+  order_index integer not null default 1,
+  title text not null,
+  primary_singer text not null,
+  duet_partner text,
+  partner_needed boolean not null default false,
+  status text not null default 'active',
+  replaced_by_id text,
+  notes text default ''
+);
+
+alter table shows disable row level security;
+alter table members disable row level security;
+alter table songs disable row level security;`;
+
     let cloud = {
       enabled: false,
-      db: null,
-      unsubShows: null,
-      unsubSongs: null,
-      unsubMembers: null,
-      configRaw: ''
+      client: null,
+      channel: null,
+      url: '',
+      key: ''
     };
 
     function getActiveShow() {
@@ -616,7 +656,36 @@
       } catch (e) {}
     }
 
-    // Cloud & Local Mutations
+    function songToRow(showId, s) {
+      return {
+        id: s.id,
+        show_id: showId,
+        order_index: s.order || 1,
+        title: s.title,
+        primary_singer: s.singers[0] || 'Unknown',
+        duet_partner: s.singers[1] || null,
+        partner_needed: Boolean(s.partnerNeeded),
+        status: s.status || 'active',
+        replaced_by_id: s.replacedById || null,
+        notes: s.notes || ''
+      };
+    }
+
+    function rowToSong(r) {
+      const singers = [r.primary_singer];
+      if (r.duet_partner) singers.push(r.duet_partner);
+      return {
+        id: r.id,
+        order: r.order_index || 1,
+        title: r.title,
+        singers,
+        status: r.status || 'active',
+        partnerNeeded: Boolean(r.partner_needed),
+        replacedById: r.replaced_by_id || undefined,
+        notes: r.notes || ''
+      };
+    }
+
     function upsertSong(songObj) {
       const show = getActiveShow();
       if (!show) return;
@@ -624,10 +693,10 @@
       if (idx >= 0) show.songs[idx] = songObj;
       else show.songs.push(songObj);
       saveLocalState();
-      if (cloud.enabled && cloud.db) {
-        try {
-          cloud.db.collection('shows').doc(show.id).collection('songs').doc(songObj.id).set(songObj);
-        } catch (e) {}
+      if (cloud.enabled && cloud.client) {
+        cloud.client.from('songs').upsert(songToRow(show.id, songObj)).then(({ error }) => {
+          if (error) showToast('Supabase save error: ' + error.message);
+        });
       }
     }
 
@@ -636,10 +705,8 @@
       if (!show) return;
       show.songs = show.songs.filter((s) => s.id !== id);
       saveLocalState();
-      if (cloud.enabled && cloud.db) {
-        try {
-          cloud.db.collection('shows').doc(show.id).collection('songs').doc(id).delete();
-        } catch (e) {}
+      if (cloud.enabled && cloud.client) {
+        cloud.client.from('songs').delete().eq('id', id).then(() => {});
       }
     }
 
@@ -647,26 +714,20 @@
       const show = getActiveShow();
       if (!show) return;
       saveLocalState();
-      if (cloud.enabled && cloud.db) {
-        try {
-          const batch = cloud.db.batch();
-          const col = cloud.db.collection('shows').doc(show.id).collection('songs');
-          show.songs.forEach((s) => batch.set(col.doc(s.id), s));
-          batch.commit();
-        } catch (e) {}
+      if (cloud.enabled && cloud.client && show.songs.length > 0) {
+        const rows = show.songs.map((s) => songToRow(show.id, s));
+        cloud.client.from('songs').upsert(rows).then(() => {});
       }
     }
 
     function upsertShowMeta(showObj) {
       saveLocalState();
-      if (cloud.enabled && cloud.db) {
-        try {
-          cloud.db.collection('shows_meta').doc(showObj.id).set({
-            id: showObj.id,
-            name: showObj.name,
-            date: showObj.date || ''
-          });
-        } catch (e) {}
+      if (cloud.enabled && cloud.client) {
+        cloud.client.from('shows').upsert({
+          id: showObj.id,
+          name: showObj.name,
+          date_label: showObj.date || ''
+        }).then(() => {});
       }
     }
 
@@ -680,127 +741,99 @@
       if (idx >= 0) state.members[idx] = obj;
       else state.members.push(obj);
       saveLocalState();
-      if (cloud.enabled && cloud.db) {
-        try {
-          cloud.db.collection('members').doc(id).set(obj);
-        } catch (e) {}
+      if (cloud.enabled && cloud.client) {
+        cloud.client.from('members').upsert(obj).then(() => {});
       }
     }
 
     function deleteMemberById(id) {
       state.members = state.members.filter((m) => m.id !== id);
       saveLocalState();
-      if (cloud.enabled && cloud.db) {
-        try {
-          cloud.db.collection('members').doc(id).delete();
-        } catch (e) {}
+      if (cloud.enabled && cloud.client) {
+        cloud.client.from('members').delete().eq('id', id).then(() => {});
       }
     }
 
-    function parseFirebaseConfigInput(raw) {
-      const trimmed = raw.trim();
-      if (!trimmed) return null;
+    async function fetchFromSupabase() {
+      if (!cloud.enabled || !cloud.client) return;
       try {
-        return JSON.parse(trimmed);
-      } catch (e) {
-        const objMatch = trimmed.match(/\{[\s\S]*\}/);
-        if (!objMatch) return null;
-        try {
-          const jsonified = objMatch[0]
-            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
-            .replace(/'/g, '"')
-            .replace(/,\s*}/g, '}');
-          return JSON.parse(jsonified);
-        } catch (err) {
-          return null;
+        const [showsRes, songsRes, membersRes] = await Promise.all([
+          cloud.client.from('shows').select('*').order('created_at', { ascending: true }),
+          cloud.client.from('songs').select('*').order('order_index', { ascending: true }),
+          cloud.client.from('members').select('*').order('name', { ascending: true })
+        ]);
+        if (showsRes.error) throw showsRes.error;
+        if (showsRes.data && showsRes.data.length > 0) {
+          const songsByShow = new Map();
+          (songsRes.data || []).forEach((r) => {
+            if (!songsByShow.has(r.show_id)) songsByShow.set(r.show_id, []);
+            songsByShow.get(r.show_id).push(rowToSong(r));
+          });
+          state.shows = showsRes.data.map((sh) => ({
+            id: sh.id,
+            name: sh.name,
+            date: sh.date_label || '',
+            songs: songsByShow.get(sh.id) || []
+          }));
+          if (!state.shows.some((s) => s.id === state.activeShowId)) {
+            state.activeShowId = state.shows[0].id;
+          }
         }
+        if (membersRes.data && membersRes.data.length > 0) {
+          state.members = membersRes.data;
+        }
+        saveLocalState();
+        renderAll();
+      } catch (err) {
+        showToast('Supabase sync error: ' + err.message);
       }
     }
 
     function subscribeActiveShowSongs() {
-      if (!cloud.enabled || !cloud.db) return;
-      if (cloud.unsubSongs) {
-        cloud.unsubSongs();
-        cloud.unsubSongs = null;
-      }
-      const show = getActiveShow();
-      if (!show) return;
-
-      cloud.unsubSongs = cloud.db
-        .collection('shows')
-        .doc(show.id)
-        .collection('songs')
-        .orderBy('order')
-        .onSnapshot((snapshot) => {
-          const remoteSongs = [];
-          snapshot.forEach((doc) => remoteSongs.push(doc.data()));
-          if (remoteSongs.length > 0 || snapshot.metadata.fromCache === false) {
-            const target = state.shows.find((s) => s.id === show.id);
-            if (target) {
-              target.songs = remoteSongs.sort((a, b) => (a.order || 0) - (b.order || 0));
-              saveLocalState();
-              renderAll();
-            }
-          }
-        });
+      // Realtime channel handles all shows/songs/members
     }
 
-    function connectCloudSync(configRaw, showFeedback = true) {
-      const cfg = parseFirebaseConfigInput(configRaw);
-      if (!cfg || !cfg.projectId || !cfg.apiKey) {
-        if (showFeedback) showToast('Invalid Firebase config. Check apiKey and projectId.');
+    async function connectCloudSync(sbUrl, sbKey, showFeedback = true) {
+      const url = (sbUrl || '').trim().replace(/\/$/, '');
+      const key = (sbKey || '').trim();
+      if (!url.startsWith('https://') || !key) {
+        if (showFeedback) showToast('Enter a valid Supabase URL and Anon Key.');
         return false;
       }
-      if (!window.firebase) {
-        if (showFeedback) showToast('Firebase SDK not loaded. Check internet connection.');
+      if (!window.supabase || !window.supabase.createClient) {
+        if (showFeedback) showToast('Supabase SDK not loaded. Check internet connection.');
         return false;
       }
 
       try {
         disconnectCloudSync(false);
-        const appName = 'karaoke-multi-sync';
-        let app = window.firebase.apps.find((a) => a.name === appName);
-        if (!app) app = window.firebase.initializeApp(cfg, appName);
-        const db = app.firestore();
-        cloud.db = db;
-        cloud.configRaw = configRaw;
+        const client = window.supabase.createClient(url, key);
+        const test = await client.from('shows').select('id').limit(1);
+        if (test.error) {
+          if (showFeedback) showToast('Supabase error: ' + test.error.message);
+          return false;
+        }
+
+        cloud.client = client;
+        cloud.url = url;
+        cloud.key = key;
         cloud.enabled = true;
 
         try {
-          localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify({ configRaw }));
+          localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify({ url, key }));
         } catch (e) {}
 
-        cloud.unsubShows = db.collection('shows_meta').onSnapshot((snap) => {
-          const metas = [];
-          snap.forEach((doc) => metas.push(doc.data()));
-          if (metas.length > 0) {
-            metas.forEach((meta) => {
-              const existing = state.shows.find((s) => s.id === meta.id);
-              if (existing) {
-                existing.name = meta.name;
-                existing.date = meta.date || '';
-              } else {
-                state.shows.push({ id: meta.id, name: meta.name, date: meta.date || '', songs: [] });
-              }
-            });
-            saveLocalState();
-            renderAll();
-          }
-        });
+        await fetchFromSupabase();
 
-        cloud.unsubMembers = db.collection('members').onSnapshot((snap) => {
-          const remoteMembers = [];
-          snap.forEach((doc) => remoteMembers.push(doc.data()));
-          if (remoteMembers.length > 0 || snap.metadata.fromCache === false) {
-            state.members = remoteMembers;
-            saveLocalState();
-            renderAll();
-          }
-        });
+        cloud.channel = client
+          .channel('karaoke-realtime')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'shows' }, () => fetchFromSupabase())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'songs' }, () => fetchFromSupabase())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => fetchFromSupabase())
+          .subscribe();
 
-        subscribeActiveShowSongs();
         updateSyncUI();
-        if (showFeedback) showToast('Connected to live multi-organizer sync!');
+        if (showFeedback) showToast('Connected to Supabase Database!');
         return true;
       } catch (e) {
         if (showFeedback) showToast('Could not connect: ' + e.message);
@@ -809,11 +842,12 @@
     }
 
     function disconnectCloudSync(showFeedback = true) {
-      if (cloud.unsubShows) { cloud.unsubShows(); cloud.unsubShows = null; }
-      if (cloud.unsubSongs) { cloud.unsubSongs(); cloud.unsubSongs = null; }
-      if (cloud.unsubMembers) { cloud.unsubMembers(); cloud.unsubMembers = null; }
+      if (cloud.channel && cloud.client) {
+        try { cloud.client.removeChannel(cloud.channel); } catch (e) {}
+      }
+      cloud.channel = null;
+      cloud.client = null;
       cloud.enabled = false;
-      cloud.db = null;
       if (showFeedback) {
         try { localStorage.removeItem(SYNC_CONFIG_KEY); } catch (e) {}
         updateSyncUI();
@@ -821,25 +855,16 @@
       }
     }
 
-    function pushAllToCloud() {
-      if (!cloud.enabled || !cloud.db) return;
+    async function pushAllToCloud() {
+      if (!cloud.enabled || !cloud.client) return;
       try {
-        const batch = cloud.db.batch();
-        state.shows.forEach((show) => {
-          batch.set(cloud.db.collection('shows_meta').doc(show.id), {
-            id: show.id,
-            name: show.name,
-            date: show.date || ''
-          });
-          const col = cloud.db.collection('shows').doc(show.id).collection('songs');
-          show.songs.forEach((song) => {
-            batch.set(col.doc(song.id), song);
-          });
-        });
-        state.members.forEach((m) => {
-          batch.set(cloud.db.collection('members').doc(m.id), m);
-        });
-        batch.commit().then(() => showToast('Pushed all shows & contacts to cloud!'));
+        const showRows = state.shows.map((sh) => ({ id: sh.id, name: sh.name, date_label: sh.date || '' }));
+        if (showRows.length) await cloud.client.from('shows').upsert(showRows);
+        const songRows = [];
+        state.shows.forEach((sh) => sh.songs.forEach((sg) => songRows.push(songToRow(sh.id, sg))));
+        if (songRows.length) await cloud.client.from('songs').upsert(songRows);
+        if (state.members.length) await cloud.client.from('members').upsert(state.members);
+        showToast('Pushed all shows & contacts to Supabase!');
       } catch (e) {
         showToast('Push failed: ' + e.message);
       }
@@ -854,15 +879,15 @@
 
       if (cloud.enabled) {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
-        label.textContent = 'Live Synced';
-        banner.innerHTML = 'Connected to <strong>Live Multi-Organizer Sync</strong>. Shows, songs, and member contacts update across phones.';
+        label.textContent = 'Supabase Live';
+        banner.innerHTML = 'Connected to <strong>Supabase Postgres</strong>. Shows, songs, and contacts save to Supabase and sync across phones.';
         banner.className = 'p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800';
         btnDisconnect.classList.remove('hidden');
         btnPush.classList.remove('hidden');
       } else {
         dot.className = 'w-2 h-2 rounded-full bg-slate-400';
         label.textContent = 'Local Only';
-        banner.innerHTML = 'Currently running in <strong>Local Only</strong> mode. Connect a free Firebase Firestore project below to sync live across phones.';
+        banner.innerHTML = 'Currently running in <strong>Local Only</strong> mode. Connect your Supabase project below to save everything in Supabase.';
         banner.className = 'p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700';
         btnDisconnect.classList.add('hidden');
         btnPush.classList.add('hidden');
@@ -1749,9 +1774,10 @@
         const savedSync = localStorage.getItem(SYNC_CONFIG_KEY);
         if (savedSync) {
           const parsed = JSON.parse(savedSync);
-          if (parsed && parsed.configRaw) {
-            document.getElementById('input-firebase-config').value = parsed.configRaw;
-            connectCloudSync(parsed.configRaw, false);
+          if (parsed && parsed.url && parsed.key) {
+            document.getElementById('input-sb-url').value = parsed.url;
+            document.getElementById('input-sb-key').value = parsed.key;
+            connectCloudSync(parsed.url, parsed.key, false);
           }
         }
       } catch (e) {}
@@ -1809,8 +1835,8 @@
           state.shows = state.shows.filter((s) => s.id !== active.id);
           state.activeShowId = state.shows[0].id;
           saveLocalState();
-          if (cloud.enabled && cloud.db) {
-            try { cloud.db.collection('shows_meta').doc(active.id).delete(); } catch (e) {}
+          if (cloud.enabled && cloud.client) {
+            cloud.client.from('shows').delete().eq('id', active.id).then(() => {});
           }
           subscribeActiveShowSongs();
           renderAll();
@@ -1904,10 +1930,22 @@
       // Sync Modal
       document.getElementById('btn-open-sync').addEventListener('click', () => document.getElementById('sync-modal').classList.remove('hidden'));
       document.getElementById('btn-close-sync').addEventListener('click', () => document.getElementById('sync-modal').classList.add('hidden'));
-      document.getElementById('sync-form').addEventListener('submit', (e) => {
+      document.getElementById('btn-copy-sql').addEventListener('click', () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(SUPABASE_SQL).then(
+            () => showToast('SQL copied! Paste it in Supabase SQL Editor and click Run.'),
+            () => fallbackCopy(SUPABASE_SQL)
+          );
+        } else {
+          fallbackCopy(SUPABASE_SQL);
+        }
+      });
+
+      document.getElementById('sync-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const cfgRaw = document.getElementById('input-firebase-config').value;
-        if (connectCloudSync(cfgRaw, true)) {
+        const sbUrl = document.getElementById('input-sb-url').value;
+        const sbKey = document.getElementById('input-sb-key').value;
+        if (await connectCloudSync(sbUrl, sbKey, true)) {
           document.getElementById('sync-modal').classList.add('hidden');
         }
       });
