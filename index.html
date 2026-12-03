@@ -156,6 +156,11 @@
           <i data-lucide="message-square-plus" class="w-3.5 h-3.5"></i>
           <span>WhatsApp Import</span>
         </button>
+        <button id="tab-accounts" type="button"
+          class="flex-1 md:flex-initial px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1 whitespace-nowrap">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span>Accounts</span>
+        </button>
       </div>
 
       <div id="search-bar-wrap" class="flex items-center gap-2 w-full md:w-auto">
@@ -257,6 +262,8 @@
         </div>
       </div>
     </div>
+    <!-- View 5: Accounts & Payments (PIN Protected) -->
+    <div id="view-accounts" class="hidden space-y-4"></div>
   </main>
 
   <!-- Footer Utility Bar -->
@@ -415,6 +422,73 @@
     </div>
   </div>
 
+  <!-- Modal: Record Payment Received -->
+  <div id="payment-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Record Payment Received</h3>
+        <button id="btn-close-payment-modal" type="button" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="payment-form" class="space-y-3">
+        <div>
+          <label for="input-pay-member" class="block text-xs font-semibold text-slate-700 mb-1">Singer / Member</label>
+          <input id="input-pay-member" type="text" required list="singer-suggestions" placeholder="e.g., Abhik Sen ji"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-pay-amount" class="block text-xs font-semibold text-slate-700 mb-1">Amount (Rs.)</label>
+            <input id="input-pay-amount" type="number" min="1" required placeholder="e.g., 1000"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="input-pay-mode" class="block text-xs font-semibold text-slate-700 mb-1">Payment Mode</label>
+            <select id="input-pay-mode"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="UPI / GPay">UPI / GPay</option>
+              <option value="Cash">Cash</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="input-pay-show" class="block text-xs font-semibold text-slate-700 mb-1">For Show (Optional)</label>
+          <select id="input-pay-show"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          </select>
+        </div>
+        <div>
+          <label for="input-pay-note" class="block text-xs font-semibold text-slate-700 mb-1">Note / Reference (Optional)</label>
+          <input id="input-pay-note" type="text" placeholder="e.g., Paid to Asha Ji on 2 Dec"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btn-cancel-payment-modal" type="button"
+            class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Save Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Change Organizer PIN -->
+  <div id="pin-change-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-xs w-full p-5 space-y-4">
+      <h3 class="text-base font-bold text-slate-900">Change Organizer PIN</h3>
+      <form id="pin-change-form" class="space-y-3">
+        <input id="input-new-pin" type="password" inputmode="numeric" minlength="4" required placeholder="New PIN (min 4 digits)"
+          class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <div class="flex justify-end gap-2">
+          <button id="btn-cancel-pin-modal" type="button" class="px-3 py-1.5 rounded-xl text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white">Save PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: Live Multi-Organizer Cloud Sync (Supabase Postgres) -->
   <div id="sync-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4">
@@ -490,6 +564,9 @@
   <script>
     const STORAGE_KEY = 'karaoke_multi_show_v3';
     const SYNC_CONFIG_KEY = 'karaoke_sync_config_v2';
+    const ACCOUNTS_PIN_KEY = 'karaoke_accounts_pin_v1';
+    const SOLO_FEE = 400;
+    const DUET_FEE_PER_PERSON = 300;
 
     function cleanText(str, stripEmojis = true) {
       if (!str) return '';
@@ -554,6 +631,11 @@
       activeShowId: 'show_nov21',
       shows: [],
       members: [],
+      payments: [],
+      accountsUnlocked: false,
+      accountsPin: '2026',
+      accountsShowFilter: 'all', // all | <showId>
+      accountsStatusFilter: 'all', // all | pending | settled
       activeTab: 'singers',
       search: '',
       showCancelled: false,
@@ -594,7 +676,20 @@ create table if not exists songs (
 
 alter table shows disable row level security;
 alter table members disable row level security;
-alter table songs disable row level security;`;
+alter table songs disable row level security;
+
+create table if not exists payments (
+  id text primary key,
+  member_id text not null,
+  member_name text not null,
+  show_id text default '',
+  amount integer not null,
+  mode text default 'UPI / GPay',
+  note text default '',
+  paid_at timestamptz default now()
+);
+
+alter table payments disable row level security;`;
 
     let cloud = {
       enabled: false,
@@ -633,6 +728,11 @@ alter table songs disable row level security;`;
             state.shows = parsed.shows;
             state.activeShowId = parsed.activeShowId || parsed.shows[0].id;
             state.members = Array.isArray(parsed.members) ? parsed.members : [];
+            state.payments = Array.isArray(parsed.payments) ? parsed.payments : [];
+            try {
+              const savedPin = localStorage.getItem(ACCOUNTS_PIN_KEY);
+              if (savedPin) state.accountsPin = savedPin;
+            } catch (e) {}
             return;
           }
         }
@@ -650,7 +750,8 @@ alter table songs disable row level security;`;
           JSON.stringify({
             activeShowId: state.activeShowId,
             shows: state.shows,
-            members: state.members
+            members: state.members,
+            payments: state.payments
           })
         );
       } catch (e) {}
@@ -742,7 +843,63 @@ alter table songs disable row level security;`;
       else state.members.push(obj);
       saveLocalState();
       if (cloud.enabled && cloud.client) {
-        cloud.client.from('members').upsert(obj).then(() => {});
+        cloud.client.from('members').upsert(obj).then(({ error }) => {
+          if (error) showToast('Supabase member error: ' + error.message);
+        });
+      }
+    }
+
+    async function upsertMembersBulk(items) {
+      const batch = [];
+      const seen = new Set();
+      items.forEach(({ name, phone }) => {
+        const cleanedName = cleanText(name);
+        const cleanedPhone = cleanPhone(phone);
+        if (!cleanedName) return;
+        const id = memberKey(cleanedName);
+        if (seen.has(id)) return;
+        seen.add(id);
+        const obj = { id, name: cleanedName, phone: cleanedPhone };
+        batch.push(obj);
+        const idx = state.members.findIndex((m) => m.id === id);
+        if (idx >= 0) state.members[idx] = obj;
+        else state.members.push(obj);
+      });
+      saveLocalState();
+      if (cloud.enabled && cloud.client && batch.length > 0) {
+        const { error } = await cloud.client.from('members').upsert(batch);
+        if (error) {
+          showToast('Supabase bulk save error: ' + error.message);
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function addPayment(payObj) {
+      state.payments.unshift(payObj);
+      saveLocalState();
+      if (cloud.enabled && cloud.client) {
+        cloud.client.from('payments').insert({
+          id: payObj.id,
+          member_id: payObj.memberId,
+          member_name: payObj.memberName,
+          show_id: payObj.showId || '',
+          amount: payObj.amount,
+          mode: payObj.mode || 'UPI / GPay',
+          note: payObj.note || '',
+          paid_at: payObj.paidAt
+        }).then(({ error }) => {
+          if (error) showToast('Supabase payment error (run SQL Setup if new): ' + error.message);
+        });
+      }
+    }
+
+    function deletePaymentById(id) {
+      state.payments = state.payments.filter((p) => p.id !== id);
+      saveLocalState();
+      if (cloud.enabled && cloud.client) {
+        cloud.client.from('payments').delete().eq('id', id).then(() => {});
       }
     }
 
@@ -757,10 +914,11 @@ alter table songs disable row level security;`;
     async function fetchFromSupabase() {
       if (!cloud.enabled || !cloud.client) return;
       try {
-        const [showsRes, songsRes, membersRes] = await Promise.all([
+        const [showsRes, songsRes, membersRes, paymentsRes] = await Promise.all([
           cloud.client.from('shows').select('*').order('created_at', { ascending: true }),
           cloud.client.from('songs').select('*').order('order_index', { ascending: true }),
-          cloud.client.from('members').select('*').order('name', { ascending: true })
+          cloud.client.from('members').select('*').order('name', { ascending: true }),
+          cloud.client.from('payments').select('*').order('paid_at', { ascending: false })
         ]);
         if (showsRes.error) throw showsRes.error;
         if (showsRes.data && showsRes.data.length > 0) {
@@ -781,6 +939,18 @@ alter table songs disable row level security;`;
         }
         if (membersRes.data && membersRes.data.length > 0) {
           state.members = membersRes.data;
+        }
+        if (paymentsRes && !paymentsRes.error && Array.isArray(paymentsRes.data)) {
+          state.payments = paymentsRes.data.map((p) => ({
+            id: p.id,
+            memberId: p.member_id,
+            memberName: p.member_name,
+            showId: p.show_id || '',
+            amount: Number(p.amount || 0),
+            mode: p.mode || 'UPI / GPay',
+            note: p.note || '',
+            paidAt: p.paid_at || new Date().toISOString()
+          }));
         }
         saveLocalState();
         renderAll();
@@ -830,6 +1000,7 @@ alter table songs disable row level security;`;
           .on('postgres_changes', { event: '*', schema: 'public', table: 'shows' }, () => fetchFromSupabase())
           .on('postgres_changes', { event: '*', schema: 'public', table: 'songs' }, () => fetchFromSupabase())
           .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => fetchFromSupabase())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, () => fetchFromSupabase())
           .subscribe();
 
         updateSyncUI();
@@ -864,6 +1035,19 @@ alter table songs disable row level security;`;
         state.shows.forEach((sh) => sh.songs.forEach((sg) => songRows.push(songToRow(sh.id, sg))));
         if (songRows.length) await cloud.client.from('songs').upsert(songRows);
         if (state.members.length) await cloud.client.from('members').upsert(state.members);
+        if (state.payments.length) {
+          const payRows = state.payments.map((p) => ({
+            id: p.id,
+            member_id: p.memberId,
+            member_name: p.memberName,
+            show_id: p.showId || '',
+            amount: p.amount,
+            mode: p.mode || 'UPI / GPay',
+            note: p.note || '',
+            paid_at: p.paidAt
+          }));
+          await cloud.client.from('payments').upsert(payRows);
+        }
         showToast('Pushed all shows & contacts to Supabase!');
       } catch (e) {
         showToast('Push failed: ' + e.message);
@@ -938,7 +1122,7 @@ alter table songs disable row level security;`;
 
     function updateStats() {
       const songs = getActiveSongs();
-      const activeSongs = songs.filter((s) => s.status === 'active');
+      const activeSongs = songs.filter((s) => s.status !== 'cancelled');
       const cancelledSongs = songs.filter((s) => s.status === 'cancelled');
       const partnerNeededCount = activeSongs.filter((s) => s.partnerNeeded && s.singers.length === 1).length;
       const activeSingerSet = new Set();
@@ -964,7 +1148,7 @@ alter table songs disable row level security;`;
       const singerEntries = Array.from(map.entries())
         .map(([singer, songs]) => {
           const phone = getMemberPhone(singer);
-          const activeCount = songs.filter((s) => s.status === 'active').length;
+          const activeCount = songs.filter((s) => s.status !== 'cancelled').length;
           const cancelledCount = songs.filter((s) => s.status === 'cancelled').length;
           const visibleSongs = songs.filter((s) => {
             if (!state.showCancelled && s.status === 'cancelled') return false;
@@ -1105,8 +1289,16 @@ alter table songs disable row level security;`;
       const q = state.search.trim().toLowerCase();
       const allSongs = getActiveSongs();
 
+      const nonCancelled = allSongs.filter((s) => s.status !== 'cancelled');
+      const sungList = nonCancelled.filter((s) => s.status === 'sung');
+      const upcomingList = nonCancelled.filter((s) => s.status !== 'sung');
+      const upNext = upcomingList[0] || null;
+      const onDeck = upcomingList[1] || null;
+
       const filtered = allSongs.filter((s) => {
         if (!state.showCancelled && s.status === 'cancelled') return false;
+        if (state.lineupFilter === 'upcoming' && s.status !== 'active') return false;
+        if (state.lineupFilter === 'sung' && s.status !== 'sung') return false;
         if (state.lineupFilter === 'solo' && (s.singers.length > 1 || s.partnerNeeded)) return false;
         if (state.lineupFilter === 'duet' && s.singers.length < 2) return false;
         if (state.lineupFilter === 'needed' && !(s.partnerNeeded && s.singers.length === 1)) return false;
@@ -1114,7 +1306,38 @@ alter table songs disable row level security;`;
         return s.title.toLowerCase().includes(q) || s.singers.some((p) => p.toLowerCase().includes(q));
       });
 
-      const activeCount = allSongs.filter((s) => s.status === 'active').length;
+      const stageBanner = `
+        <div class="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-2xl p-4 text-white shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/20">Live Stage Mode</span>
+              <span class="text-xs text-indigo-100">Tick songs as they are sung (replaces paper checklist)</span>
+            </div>
+            <span class="text-xs font-bold bg-white/20 px-2.5 py-1 rounded-lg">
+              Sung: ${sungList.length} / ${nonCancelled.length} (${upcomingList.length} left)
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="bg-white/15 backdrop-blur-sm rounded-xl p-3 border border-white/20">
+              <p class="text-[11px] uppercase tracking-wider font-semibold text-amber-200">Up Next On Stage</p>
+              ${
+                upNext
+                  ? `<p class="text-sm sm:text-base font-bold mt-0.5 truncate">${escapeHtml(upNext.title)}</p>
+                     <p class="text-xs text-indigo-100 mt-0.5">${escapeHtml(upNext.singers.join(' & '))} · ${upNext.singers.length > 1 ? 'Duet' : 'Solo'}</p>`
+                  : `<p class="text-sm font-semibold mt-0.5 text-emerald-200">All songs completed!</p>`
+              }
+            </div>
+            <div class="bg-white/10 rounded-xl p-3 border border-white/15">
+              <p class="text-[11px] uppercase tracking-wider font-semibold text-indigo-200">After That (Get Ready)</p>
+              ${
+                onDeck
+                  ? `<p class="text-sm font-bold mt-0.5 truncate">${escapeHtml(onDeck.title)}</p>
+                     <p class="text-xs text-indigo-100 mt-0.5">${escapeHtml(onDeck.singers.join(' & '))} · ${onDeck.singers.length > 1 ? 'Duet' : 'Solo'}</p>`
+                  : `<p class="text-xs text-indigo-200 mt-1">No more singers waiting</p>`
+              }
+            </div>
+          </div>
+        </div>`;
 
       const filterBar = `
         <div class="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2">
@@ -1122,6 +1345,12 @@ alter table songs disable row level security;`;
             <button type="button" data-lineup-filter="all" class="px-3 py-1 rounded-lg text-xs font-semibold ${
               state.lineupFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }">All</button>
+            <button type="button" data-lineup-filter="upcoming" class="px-3 py-1 rounded-lg text-xs font-semibold ${
+              state.lineupFilter === 'upcoming' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">Up Next (${upcomingList.length})</button>
+            <button type="button" data-lineup-filter="sung" class="px-3 py-1 rounded-lg text-xs font-semibold ${
+              state.lineupFilter === 'sung' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+            }">Sung (${sungList.length})</button>
             <button type="button" data-lineup-filter="solo" class="px-3 py-1 rounded-lg text-xs font-semibold ${
               state.lineupFilter === 'solo' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }">Solos</button>
@@ -1133,12 +1362,13 @@ alter table songs disable row level security;`;
             }">Partner Needed</button>
           </div>
           <span class="text-xs font-semibold text-slate-600">
-            Total Active Performances: <strong class="text-indigo-600">${activeCount}</strong>
+            Total Active Performances: <strong class="text-indigo-600">${nonCancelled.length}</strong>
           </span>
         </div>`;
 
       if (filtered.length === 0) {
         container.innerHTML =
+          stageBanner +
           filterBar +
           `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
             No songs match this filter in the active show.
@@ -1150,26 +1380,49 @@ alter table songs disable row level security;`;
       const listHtml = filtered
         .map((song) => {
           const isCancelled = song.status === 'cancelled';
+          const isSung = song.status === 'sung';
+          const isNext = upNext && upNext.id === song.id;
           if (!isCancelled) activeIndex += 1;
           const isDuet = song.singers.length > 1;
           const isPartnerNeeded = song.partnerNeeded && !isDuet;
           const idxInState = allSongs.findIndex((x) => x.id === song.id);
 
           return `
-            <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
-              isCancelled ? 'opacity-65 bg-slate-50' : ''
+            <div class="rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+              isCancelled
+                ? 'opacity-60 bg-slate-50 border-slate-200'
+                : isSung
+                ? 'bg-emerald-50/60 border-emerald-200'
+                : isNext
+                ? 'bg-amber-50/70 border-amber-300 ring-1 ring-amber-300'
+                : 'bg-white border-slate-200'
             }">
               <div class="flex items-center gap-3 min-w-0">
-                <div class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                  isCancelled ? 'bg-rose-50 text-rose-500' : 'bg-indigo-50 text-indigo-700'
-                }">
-                  ${isCancelled ? '-' : activeIndex}
-                </div>
+                ${
+                  !isCancelled
+                    ? `<button type="button" data-action="toggle-sung" data-id="${song.id}" title="${isSung ? 'Mark as not sung' : 'Tick as sung'}"
+                         class="w-7 h-7 rounded-lg flex items-center justify-center border shrink-0 transition ${
+                           isSung
+                             ? 'bg-emerald-600 border-emerald-600 text-white'
+                             : 'bg-white border-slate-300 text-transparent hover:border-emerald-500'
+                         }">
+                         <i data-lucide="check" class="w-4 h-4"></i>
+                       </button>`
+                    : `<div class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 bg-rose-50 text-rose-500">-</div>`
+                }
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-slate-400">${isCancelled ? '' : '#' + activeIndex}</span>
                     <span class="text-sm font-semibold ${
-                      isCancelled ? 'line-through text-slate-400' : 'text-slate-900'
+                      isCancelled ? 'line-through text-slate-400' : isSung ? 'text-emerald-900' : 'text-slate-900'
                     }">${escapeHtml(song.title)}</span>
+                    ${
+                      isNext
+                        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-white">UP NEXT</span>`
+                        : isSung
+                        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Sung ✓</span>`
+                        : ''
+                    }
                     ${
                       isDuet
                         ? `<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">Duet</span>`
@@ -1216,7 +1469,7 @@ alter table songs disable row level security;`;
         })
         .join('');
 
-      container.innerHTML = filterBar + `<div class="space-y-2">${listHtml}</div>`;
+      container.innerHTML = stageBanner + filterBar + `<div class="space-y-2">${listHtml}</div>`;
     }
 
     function renderMembersView() {
@@ -1271,7 +1524,7 @@ alter table songs disable row level security;`;
 
       const cardsHtml = list
         .map((m) => {
-          const songsInShow = (singerMap.get(m.name) || []).filter((s) => s.status === 'active').length;
+          const songsInShow = (singerMap.get(m.name) || []).filter((s) => s.status !== 'cancelled').length;
           const waDigits = m.phone.replace(/[^\d]/g, '');
 
           return `
@@ -1313,29 +1566,280 @@ alter table songs disable row level security;`;
       container.innerHTML = headerBar + `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${cardsHtml}</div>`;
     }
 
+    function computeAccountsLedger() {
+      const ledger = new Map();
+      const ensure = (name) => {
+        const clean = cleanText(name);
+        const key = memberKey(clean);
+        if (!ledger.has(key)) {
+          ledger.set(key, {
+            id: key,
+            name: clean,
+            phone: getMemberPhone(clean),
+            soloCount: 0,
+            duetCount: 0,
+            totalCharge: 0,
+            totalPaid: 0,
+            pending: 0,
+            perShow: []
+          });
+        }
+        return ledger.get(key);
+      };
+
+      const targetShows =
+        state.accountsShowFilter === 'all'
+          ? state.shows
+          : state.shows.filter((sh) => sh.id === state.accountsShowFilter);
+
+      targetShows.forEach((sh) => {
+        sh.songs.forEach((song) => {
+          if (song.status === 'cancelled') return;
+          const isDuet = song.singers.length > 1 || song.partnerNeeded;
+          const fee = isDuet ? DUET_FEE_PER_PERSON : SOLO_FEE;
+          song.singers.forEach((singerName) => {
+            const entry = ensure(singerName);
+            if (isDuet) entry.duetCount += 1;
+            else entry.soloCount += 1;
+            entry.totalCharge += fee;
+          });
+        });
+      });
+
+      const targetPayments =
+        state.accountsShowFilter === 'all'
+          ? state.payments
+          : state.payments.filter((p) => !p.showId || p.showId === state.accountsShowFilter);
+
+      targetPayments.forEach((p) => {
+        const entry = ensure(p.memberName);
+        entry.totalPaid += Number(p.amount || 0);
+      });
+
+      ledger.forEach((entry) => {
+        entry.pending = entry.totalCharge - entry.totalPaid;
+      });
+
+      return Array.from(ledger.values()).sort((a, b) => b.pending - a.pending || a.name.localeCompare(b.name));
+    }
+
+    function renderAccountsView() {
+      const container = document.getElementById('view-accounts');
+      if (!state.accountsUnlocked) {
+        container.innerHTML = `
+          <div class="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 p-6 shadow-sm text-center space-y-4 my-6">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+              <i data-lucide="lock" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Organizer Accounts &amp; Payments</h2>
+              <p class="text-xs text-slate-500 mt-1">Restricted to Dad &amp; Asha Ji. Enter PIN to view receivables and payment history.</p>
+            </div>
+            <form id="accounts-unlock-form" class="space-y-3">
+              <input id="input-unlock-pin" type="password" inputmode="numeric" required placeholder="Enter PIN (default: 2026)"
+                class="w-full px-4 py-2.5 text-center text-base tracking-widest font-semibold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button type="submit"
+                class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+                Unlock Accounts
+              </button>
+            </form>
+          </div>`;
+        return;
+      }
+
+      const q = state.search.trim().toLowerCase();
+      const rows = computeAccountsLedger();
+      const totalExpected = rows.reduce((sum, r) => sum + r.totalCharge, 0);
+      const totalReceived = rows.reduce((sum, r) => sum + r.totalPaid, 0);
+      const totalPending = rows.reduce((sum, r) => sum + Math.max(0, r.pending), 0);
+
+      const filteredRows = rows.filter((r) => {
+        if (state.accountsStatusFilter === 'pending' && r.pending <= 0) return false;
+        if (state.accountsStatusFilter === 'settled' && r.pending > 0) return false;
+        if (!q) return true;
+        return r.name.toLowerCase().includes(q) || (r.phone || '').toLowerCase().includes(q);
+      });
+
+      const showOptions = ['<option value="all">All Shows Combined</option>']
+        .concat(state.shows.map((sh) => `<option value="${escapeHtml(sh.id)}" ${state.accountsShowFilter === sh.id ? 'selected' : ''}>${escapeHtml(sh.name)}</option>`))
+        .join('');
+
+      const recentPayments = (
+        state.accountsShowFilter === 'all'
+          ? state.payments
+          : state.payments.filter((p) => !p.showId || p.showId === state.accountsShowFilter)
+      ).slice(0, 15);
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Payments &amp; Receivables Analysis</h2>
+            <p class="text-xs text-slate-500">Solo: Rs.${SOLO_FEE} · Duet: Rs.${DUET_FEE_PER_PERSON}/person · Cancelled: Rs.0</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="accounts-show-filter" class="px-3 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl">
+              ${showOptions}
+            </select>
+            <button type="button" data-action="open-payment-modal"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+              <i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i>
+              <span>Record Payment</span>
+            </button>
+            <button type="button" data-action="change-pin"
+              class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">
+              Change PIN
+            </button>
+            <button type="button" data-action="lock-accounts"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">
+              <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+              <span>Lock</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <p class="text-xs font-medium text-slate-500">Total Billed (Expected)</p>
+            <p class="text-2xl font-bold text-slate-900 mt-0.5">Rs. ${totalExpected.toLocaleString('en-IN')}</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <p class="text-xs font-medium text-slate-500">Total Received</p>
+            <p class="text-2xl font-bold text-emerald-600 mt-0.5">Rs. ${totalReceived.toLocaleString('en-IN')}</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <p class="text-xs font-medium text-slate-500">Total Receivable (Pending)</p>
+            <p class="text-2xl font-bold text-rose-600 mt-0.5">Rs. ${totalPending.toLocaleString('en-IN')}</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-acc-filter="all" class="px-3 py-1 rounded-lg text-xs font-semibold ${
+                state.accountsStatusFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+              }">All Singers (${rows.length})</button>
+              <button type="button" data-acc-filter="pending" class="px-3 py-1 rounded-lg text-xs font-semibold ${
+                state.accountsStatusFilter === 'pending' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'
+              }">Pending Only</button>
+              <button type="button" data-acc-filter="settled" class="px-3 py-1 rounded-lg text-xs font-semibold ${
+                state.accountsStatusFilter === 'settled' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700'
+              }">Settled</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 text-xs">
+                  <th class="py-2 pr-3 font-semibold">Singer</th>
+                  <th class="py-2 px-2 font-semibold text-center">Solos (x400)</th>
+                  <th class="py-2 px-2 font-semibold text-center">Duets (x300)</th>
+                  <th class="py-2 px-2 font-semibold text-right">Billed</th>
+                  <th class="py-2 px-2 font-semibold text-right">Paid</th>
+                  <th class="py-2 px-2 font-semibold text-right">Pending</th>
+                  <th class="py-2 pl-2 font-semibold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${
+                  filteredRows.length === 0
+                    ? `<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">No matching singer records.</td></tr>`
+                    : filteredRows
+                        .map((r) => {
+                          const waDigits = (r.phone || '').replace(/[^\d]/g, '');
+                          const msg = encodeURIComponent(
+                            `Namaste ${r.name}, gentle reminder for GGMUSICA Karaoke (${
+                              state.accountsShowFilter === 'all' ? 'All Shows' : getActiveShow()?.name || 'Show'
+                            }): Solos ${r.soloCount}, Duets ${r.duetCount}. Total Rs.${r.totalCharge}, Paid Rs.${r.totalPaid}, Pending Rs.${r.pending}.`
+                          );
+                          return `
+                            <tr class="hover:bg-slate-50">
+                              <td class="py-2.5 pr-3">
+                                <p class="font-semibold text-slate-900">${escapeHtml(r.name)}</p>
+                                ${r.phone ? `<p class="text-[11px] text-slate-500">${escapeHtml(r.phone)}</p>` : ''}
+                              </td>
+                              <td class="py-2.5 px-2 text-center">${r.soloCount}</td>
+                              <td class="py-2.5 px-2 text-center">${r.duetCount}</td>
+                              <td class="py-2.5 px-2 text-right font-medium">Rs.${r.totalCharge}</td>
+                              <td class="py-2.5 px-2 text-right text-emerald-700 font-medium">Rs.${r.totalPaid}</td>
+                              <td class="py-2.5 px-2 text-right font-bold ${
+                                r.pending > 0 ? 'text-rose-600' : 'text-emerald-600'
+                              }">${r.pending > 0 ? 'Rs.' + r.pending : r.pending < 0 ? 'Advance Rs.' + Math.abs(r.pending) : 'Settled'}</td>
+                              <td class="py-2.5 pl-2 text-right whitespace-nowrap space-x-1">
+                                <button type="button" data-action="pay-singer" data-singer="${escapeHtml(r.name)}" data-amount="${Math.max(0, r.pending)}"
+                                  class="px-2 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
+                                  + Pay
+                                </button>
+                                ${
+                                  waDigits && r.pending > 0
+                                    ? `<a href="https://wa.me/${escapeHtml(waDigits)}?text=${msg}" target="_blank" rel="noopener"
+                                         class="inline-block px-2 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100">Remind</a>`
+                                    : ''
+                                }
+                              </td>
+                            </tr>`;
+                        })
+                        .join('')
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+          <h3 class="text-sm font-bold text-slate-900">Recent Payments Received</h3>
+          ${
+            recentPayments.length === 0
+              ? `<p class="text-xs text-slate-400 py-3">No payments recorded yet.</p>`
+              : `<div class="space-y-1.5">
+                  ${recentPayments
+                    .map((p) => {
+                      const sh = state.shows.find((x) => x.id === p.showId);
+                      const dt = p.paidAt ? new Date(p.paidAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '';
+                      return `
+                        <div class="flex items-center justify-between gap-2 text-xs py-2 px-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                          <div>
+                            <strong class="text-slate-900">${escapeHtml(p.memberName)}</strong>
+                            <span class="text-emerald-700 font-bold ml-1.5">Rs.${p.amount}</span>
+                            <span class="text-slate-500 ml-1.5">(${escapeHtml(p.mode)}${sh ? ' · ' + escapeHtml(sh.name) : ''}${dt ? ' · ' + dt : ''})</span>
+                            ${p.note ? `<span class="text-slate-500"> — ${escapeHtml(p.note)}</span>` : ''}
+                          </div>
+                          <button type="button" data-action="delete-payment" data-id="${escapeHtml(p.id)}"
+                            class="text-slate-400 hover:text-rose-600 px-1.5 py-0.5 rounded">Delete</button>
+                        </div>`;
+                    })
+                    .join('')}
+                </div>`
+          }
+        </div>`;
+    }
+
     function renderAll() {
       renderShowBar();
       updateStats();
       renderSingersView();
       renderLineupView();
       renderMembersView();
+      renderAccountsView();
 
       const tabSingers = document.getElementById('tab-singers');
       const tabLineup = document.getElementById('tab-lineup');
       const tabMembers = document.getElementById('tab-members');
       const tabWa = document.getElementById('tab-whatsapp');
+      const tabAcc = document.getElementById('tab-accounts');
       const vSingers = document.getElementById('view-singers');
       const vLineup = document.getElementById('view-lineup');
       const vMembers = document.getElementById('view-members');
       const vWa = document.getElementById('view-whatsapp');
+      const vAcc = document.getElementById('view-accounts');
       const searchWrap = document.getElementById('search-bar-wrap');
       const toggleCancelledWrap = document.getElementById('toggle-cancelled-wrap');
 
-      [tabSingers, tabLineup, tabMembers, tabWa].forEach((t) => {
+      [tabSingers, tabLineup, tabMembers, tabWa, tabAcc].forEach((t) => {
         t.classList.remove('tab-active');
         t.classList.add('text-slate-600');
       });
-      [vSingers, vLineup, vMembers, vWa].forEach((v) => v.classList.add('hidden'));
+      [vSingers, vLineup, vMembers, vWa, vAcc].forEach((v) => v.classList.add('hidden'));
 
       if (state.activeTab === 'singers') {
         tabSingers.classList.add('tab-active');
@@ -1355,6 +1859,16 @@ alter table songs disable row level security;`;
         vMembers.classList.remove('hidden');
         searchWrap.classList.remove('hidden');
         toggleCancelledWrap.classList.add('hidden');
+      } else if (state.activeTab === 'accounts') {
+        tabAcc.classList.add('tab-active');
+        tabAcc.classList.remove('text-slate-600');
+        vAcc.classList.remove('hidden');
+        if (state.accountsUnlocked) {
+          searchWrap.classList.remove('hidden');
+          toggleCancelledWrap.classList.add('hidden');
+        } else {
+          searchWrap.classList.add('hidden');
+        }
       } else {
         tabWa.classList.add('tab-active');
         tabWa.classList.remove('text-slate-600');
@@ -1685,7 +2199,7 @@ alter table songs disable row level security;`;
           added += 1;
         } else if (act.type === 'cancel') {
           const match = show.songs.find(
-            (s) => s.status === 'active' && s.title.toLowerCase().includes(act.title.toLowerCase())
+            (s) => s.status !== 'cancelled' && s.title.toLowerCase().includes(act.title.toLowerCase())
           );
           if (match) {
             upsertSong({ ...match, status: 'cancelled' });
@@ -1693,7 +2207,7 @@ alter table songs disable row level security;`;
           }
         } else if (act.type === 'replace') {
           const match = show.songs.find(
-            (s) => s.status === 'active' && s.title.toLowerCase().includes(act.oldTitle.toLowerCase())
+            (s) => s.status !== 'cancelled' && s.title.toLowerCase().includes(act.oldTitle.toLowerCase())
           );
           const newId = 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
           const singers = act.singers.length > 0 ? act.singers : match ? [...match.singers] : ['Unknown'];
@@ -1723,14 +2237,14 @@ alter table songs disable row level security;`;
     function copyShowSummary() {
       const show = getActiveShow();
       if (!show) return;
-      const active = show.songs.filter((s) => s.status === 'active');
+      const active = show.songs.filter((s) => s.status !== 'cancelled');
       const lines = [show.name, show.date ? show.date : '', `Total Songs: ${active.length}`, ''].filter((x, i) => i !== 1 || x !== '');
 
       const map = getSingerMap();
       Array.from(map.entries())
         .sort((a, b) => a[0].localeCompare(b[0]))
         .forEach(([singer, songs], sIdx) => {
-          const act = songs.filter((s) => s.status === 'active');
+          const act = songs.filter((s) => s.status !== 'cancelled');
           if (act.length === 0) return;
           lines.push(`${sIdx + 1}. ${singer}`);
           act.forEach((s, idx) => {
@@ -1849,6 +2363,7 @@ alter table songs disable row level security;`;
       document.getElementById('tab-lineup').addEventListener('click', () => { state.activeTab = 'lineup'; renderAll(); });
       document.getElementById('tab-members').addEventListener('click', () => { state.activeTab = 'members'; renderAll(); });
       document.getElementById('tab-whatsapp').addEventListener('click', () => { state.activeTab = 'whatsapp'; renderAll(); });
+      document.getElementById('tab-accounts').addEventListener('click', () => { state.activeTab = 'accounts'; renderAll(); });
 
       document.getElementById('search-input').addEventListener('input', (e) => {
         state.search = e.target.value;
@@ -1914,17 +2429,81 @@ alter table songs disable row level security;`;
           list.length > 0 ? `Ready to save ${list.length} contact${list.length === 1 ? '' : 's'}.` : 'Supports comma, dash, or tab-separated lines (copied from Excel or WhatsApp).';
       });
 
-      document.getElementById('bulk-member-form').addEventListener('submit', (e) => {
+      document.getElementById('bulk-member-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const list = parseBulkContacts(document.getElementById('input-bulk-members').value);
         if (list.length === 0) {
           showToast('No valid "Name, Phone" lines found.');
           return;
         }
-        list.forEach((item) => upsertMember(item.name, item.phone));
+        const ok = await upsertMembersBulk(list);
         closeBulkModal();
         renderAll();
-        showToast(`Saved ${list.length} member contact${list.length === 1 ? '' : 's'}!`);
+        if (ok) showToast(`Saved ${list.length} member contact${list.length === 1 ? '' : 's'}!`);
+      });
+
+      // Accounts Unlock & Show Filter (delegated on main)
+      document.querySelector('main').addEventListener('submit', (e) => {
+        if (e.target && e.target.id === 'accounts-unlock-form') {
+          e.preventDefault();
+          const entered = document.getElementById('input-unlock-pin').value.trim();
+          if (entered === state.accountsPin) {
+            state.accountsUnlocked = true;
+            renderAll();
+            showToast('Accounts unlocked');
+          } else {
+            showToast('Incorrect PIN');
+          }
+        }
+      });
+
+      document.querySelector('main').addEventListener('change', (e) => {
+        if (e.target && e.target.id === 'accounts-show-filter') {
+          state.accountsShowFilter = e.target.value;
+          renderAll();
+        }
+      });
+
+      // Payment Modal
+      const closePayModal = () => document.getElementById('payment-modal').classList.add('hidden');
+      document.getElementById('btn-close-payment-modal').addEventListener('click', closePayModal);
+      document.getElementById('btn-cancel-payment-modal').addEventListener('click', closePayModal);
+      document.getElementById('payment-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = cleanText(document.getElementById('input-pay-member').value);
+        const amount = Number(document.getElementById('input-pay-amount').value);
+        const mode = document.getElementById('input-pay-mode').value;
+        const showId = document.getElementById('input-pay-show').value;
+        const note = cleanText(document.getElementById('input-pay-note').value);
+        if (!name || !amount || amount <= 0) return;
+
+        addPayment({
+          id: 'pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          memberId: memberKey(name),
+          memberName: name,
+          showId,
+          amount,
+          mode,
+          note,
+          paidAt: new Date().toISOString()
+        });
+        closePayModal();
+        renderAll();
+        showToast(`Recorded Rs.${amount} from ${name}`);
+      });
+
+      // PIN Change Modal
+      document.getElementById('btn-cancel-pin-modal').addEventListener('click', () => {
+        document.getElementById('pin-change-modal').classList.add('hidden');
+      });
+      document.getElementById('pin-change-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = document.getElementById('input-new-pin').value.trim();
+        if (val.length < 4) return;
+        state.accountsPin = val;
+        try { localStorage.setItem(ACCOUNTS_PIN_KEY, val); } catch (err) {}
+        document.getElementById('pin-change-modal').classList.add('hidden');
+        showToast('Organizer PIN updated!');
       });
 
       // Sync Modal
@@ -2014,6 +2593,13 @@ alter table songs disable row level security;`;
           return;
         }
 
+        const accFilterBtn = e.target.closest('[data-acc-filter]');
+        if (accFilterBtn) {
+          state.accountsStatusFilter = accFilterBtn.getAttribute('data-acc-filter');
+          renderAll();
+          return;
+        }
+
         const btn = e.target.closest('[data-action]');
         if (!btn) return;
         const action = btn.getAttribute('data-action');
@@ -2048,6 +2634,36 @@ alter table songs disable row level security;`;
             renderAll();
             showToast(`Cancelled "${song.title}"`);
           }
+        } else if (action === 'toggle-sung') {
+          const song = activeSongs.find((s) => s.id === id);
+          if (song && song.status !== 'cancelled') {
+            const nextStatus = song.status === 'sung' ? 'active' : 'sung';
+            upsertSong({ ...song, status: nextStatus });
+            renderAll();
+            showToast(nextStatus === 'sung' ? `Ticked "${song.title}" as sung` : `Unchecked "${song.title}"`);
+          }
+        } else if (action === 'open-payment-modal' || action === 'pay-singer') {
+          const sel = document.getElementById('input-pay-show');
+          sel.innerHTML = ['<option value="">General / All Shows</option>']
+            .concat(state.shows.map((sh) => `<option value="${escapeHtml(sh.id)}" ${sh.id === state.activeShowId ? 'selected' : ''}>${escapeHtml(sh.name)}</option>`))
+            .join('');
+          document.getElementById('input-pay-member').value = btn.getAttribute('data-singer') || '';
+          document.getElementById('input-pay-amount').value = btn.getAttribute('data-amount') || '';
+          document.getElementById('input-pay-note').value = '';
+          document.getElementById('payment-modal').classList.remove('hidden');
+          document.getElementById('input-pay-amount').focus();
+        } else if (action === 'delete-payment') {
+          deletePaymentById(id);
+          renderAll();
+          showToast('Deleted payment record');
+        } else if (action === 'lock-accounts') {
+          state.accountsUnlocked = false;
+          renderAll();
+          showToast('Accounts locked');
+        } else if (action === 'change-pin') {
+          document.getElementById('pin-change-modal').classList.remove('hidden');
+          document.getElementById('input-new-pin').value = '';
+          document.getElementById('input-new-pin').focus();
         } else if (action === 'restore') {
           const song = activeSongs.find((s) => s.id === id);
           if (song) {
